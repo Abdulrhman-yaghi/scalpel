@@ -100,4 +100,13 @@ $('theme').addEventListener('change', e => {
 });
 $('iconStyle').addEventListener('change', check);
 
+// Chrome refuses to let an extension navigate to chrome:// URLs with
+// tabs.update, but tabs.create opens a new one just fine.
+$('open-shortcuts').addEventListener('click', e => {
+  e.preventDefault();
+  if (chrome.tabs && chrome.tabs.create) {
+    chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  }
+});
+
 load();

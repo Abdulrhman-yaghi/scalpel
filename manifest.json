@@ -11,6 +11,15 @@
     "page": "options.html",
     "open_in_tab": false
   },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+U",
+        "mac": "Command+Shift+U"
+      },
+      "description": "Open Snatch URL"
+    }
+  },
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

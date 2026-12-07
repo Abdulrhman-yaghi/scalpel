@@ -49,6 +49,7 @@ let tray = null;
 let trayTimer = null;
 let toastTimer = null;
 let restricted = false;
+let singleClickTimer = null;
 
 // --- DOM helpers ---
 
@@ -72,14 +73,8 @@ function showToast(msg, kind) {
   node.textContent = msg;
   node.classList.remove('hidden', 'notice', 'error');
   if (kind) node.classList.add(kind);
-  // Keep the popup tall enough that the toast sits well below the URL bar
-  // and doesn't appear to float over it while the popup shrinks.
-  $('app').classList.add('toasting');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    node.classList.add('hidden');
-    $('app').classList.remove('toasting');
-  }, 1800);
+  toastTimer = setTimeout(() => node.classList.add('hidden'), 1800);
 }
 
 const showError = msg => showToast(msg, 'error');
@@ -241,7 +236,6 @@ function hideTray() {
   if (!tray) return;
   tray.remove();
   tray = null;
-  $('app').classList.remove('tray-open');
 }
 
 function canShowTrayFor(t) {
@@ -298,7 +292,6 @@ function showTrayFor(t, anchor, opts = {}) {
 
   const app = $('app');
   app.append(tray);
-  app.classList.add('tray-open');
   positionTray(anchor, opts.x);
 }
 
@@ -425,18 +418,35 @@ function markActive() {
 function bindBar() {
   const line = $('url-line');
 
+  // Click = copy, dbl-click = edit. The single-click action is deferred by
+  // the dbl-click interval so a dbl-click can cancel it; otherwise typing
+  // over a part would always be preceded by a stray copy toast.
   line.addEventListener('click', e => {
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && line.contains(sel.anchorNode)) return;
-
     const part = e.target.closest('.pt');
     if (!part) return;
     const t = tokenById(part.dataset.id);
     if (!t) return;
     activeId = t.id;
-    // Double-click edits; single-click copies. Same in both styles.
-    if (e.detail === 2 && isEditable(t) && !restricted) { render(); editPart(t.id); return; }
-    copyPart(t, 'raw'); markActive();
+    if (e.detail !== 1) return;
+    if (singleClickTimer) clearTimeout(singleClickTimer);
+    singleClickTimer = setTimeout(() => {
+      singleClickTimer = null;
+      copyPart(t, 'raw');
+      markActive();
+    }, 220);
+  });
+
+  line.addEventListener('dblclick', e => {
+    if (singleClickTimer) { clearTimeout(singleClickTimer); singleClickTimer = null; }
+    const part = e.target.closest('.pt');
+    if (!part) return;
+    const t = tokenById(part.dataset.id);
+    if (!t || !isEditable(t) || restricted) return;
+    e.preventDefault();
+    activeId = t.id;
+    editPart(t.id);
   });
 
   // Hover shows the floating tray under the mouse; keyboard focus shows it
@@ -540,8 +550,17 @@ function applyTheme(name) {
   if (link) link.href = `theme-${theme}.css`;
 }
 
+function openOptions() {
+  if (chrome.runtime && chrome.runtime.openOptionsPage) {
+    chrome.runtime.openOptionsPage();
+    window.close();
+  }
+}
+
 function start() {
   applyTheme('graphite');
+  const settingsBtn = $('open-settings');
+  if (settingsBtn) settingsBtn.addEventListener('click', openOptions);
   loadSettings(chrome).then(loaded => {
     settings = loaded;
     applyTheme(settings.theme);
