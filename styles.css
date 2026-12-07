@@ -1,62 +1,85 @@
 /* Snatch URL - styles.css
-   The popup as a second address bar: 800 wide (Chrome's measured cap), a
-   few lines tall with the drawer shut. Catppuccin Mocha throughout. */
+   One URL bar with per-part copy and edit. iOS feel: system font, generous
+   padding, 14-16px rounded corners, soft shadows, no hard lines. The palette
+   lives in theme-<name>.css, which overrides every var under [data-theme="x"]
+   and is loaded through a single <link id="theme-link">. */
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --base: #1e1e2e;
-  --mantle: #181825;
-  --crust: #11111b;
-  --surface0: #313244;
-  --surface1: #45475a;
-  --surface2: #585b70;
-  --text: #cdd6f4;
-  /* Catppuccin subtext0: 7.9:1 on --base, so secondary text stays AA (F10).
-     The darker greys survive as borders and scrollbar thumbs only. */
-  --muted: #a6adc8;
-  --mauve: #cba6f7;
-  --lavender: #b4befe;
-  --blue: #89b4fa;
-  --green: #a6e3a1;
-  --peach: #fab387;
-  --yellow: #f9e2af;
-  --red: #f38ba8;
-  --teal: #94e2d5;
-  --pink: #f5c2e7;
-  --staged: #f9e2af;
-  --mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  /* Fallback palette so the popup still renders if no theme file loads. */
+  --base: #0b0c0e;
+  --mantle: #15171b;
+  --crust: #1c1f25;
+  --surface0: #262a31;
+  --surface1: #353a43;
+  --surface2: #6b7079;
+  --text: #ededef;
+  --muted: #a0a6ae;
+  --mauve: #7aa8e0;
+  --lavender: #a7c3ec;
+  --blue: #7aa8e0;
+  --green: #8fc99a;
+  --peach: #c9b48a;
+  --yellow: #d4c38a;
+  --red: #d48a8a;
+  --teal: #a0c3ec;
+  --pink: #c99ab4;
+  --staged: #d4c38a;
+  --ui-font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro',
+    'Helvetica Neue', 'Segoe UI', system-ui, sans-serif;
+  --mono-font: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Fira Code', monospace;
 }
 
 html, body { height: auto; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px;
+  font-family: var(--ui-font);
+  font-size: 16px;
   background: var(--base);
   color: var(--text);
-  /* The popup is sized from its document: 800 is the cap Chrome and Firefox
-     both honour, measured in an installed popup (see AGENTS.md). The fixed
-     width is what a desktop popup measures its bubble from, so it stays; the
-     percentage cap is ignored by that measurement but shrinks the shell to a
-     narrower viewport (Firefox for Android, the demo on a phone), where the
-     rules at the end of this file take over. */
   width: 800px;
   max-width: 100%;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 #app {
+  padding: 16px 16px 20px;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  max-height: 600px;
-  min-height: 0;
+  transition: padding-bottom 0.15s ease;
 }
+/* When a hover tray is open or a toast is showing, the popup grows so the
+   tray has room and the toast sits well below the URL bar instead of
+   drifting over it when the popup shrinks. */
+#app.tray-open,
+#app.toasting { padding-bottom: 96px; }
 
-/* One colour per role, the same as the review's prototypes. The hash-route
-   roles reuse the path and query colours so a routed URL reads the same way
-   its underlying path and query would. */
+/* --- Inline notice: thin line above the bar, e.g. "chrome:// - read-only" --- */
+.notice {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 2px 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.notice::before { content: '●'; color: var(--yellow); font-size: 8px; }
+.notice.error::before { color: var(--red); }
+
+/* --- Empty state: no URL to show --- */
+#url-line.empty {
+  white-space: normal;
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#url-line.readonly .pt { cursor: default; }
+#url-line.readonly .pt:hover { background: transparent; }
+
+/* --- Role colours --- */
 .r-scheme, .r-sep, .r-qmark, .r-eq, .r-amp,
 .r-hashsep, .r-hashqmark, .r-hasheq, .r-hashamp { color: var(--surface2); }
 .r-hashprefix { color: var(--teal); font-weight: 600; }
@@ -67,79 +90,45 @@ body {
 .r-val, .r-hashval { color: var(--green); }
 .r-hash { color: var(--teal); }
 
-/* --- Header --- */
-.pop-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px 6px;
-  border-bottom: 1px solid var(--surface0);
-  background: var(--mantle);
-  flex-shrink: 0;
-}
-.pop-head h1 {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--mauve);
-}
-.grow { flex: 1; }
-
-/* --- The bar --- */
-.bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 9px 12px 8px;
-  flex-shrink: 0;
-}
-.bar-lock { color: var(--surface2); font-size: 12px; padding-top: 4px; }
-.bar-tools { display: flex; gap: 4px; padding-top: 2px; flex-shrink: 0; }
-
+/* --- The bar ---
+   One horizontal line that scrolls sideways, the way an address bar does.
+   Icon slots collapse to zero width until hovered (see .pt-ic below), so the
+   URL reads unbroken by invisible gaps. */
 #url-line {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.75;
-  background: var(--crust);
+  font-family: var(--ui-font);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  background: var(--mantle);
   border: 1px solid var(--surface0);
-  border-radius: 8px;
-  padding: 5px 10px;
-  overflow-wrap: anywhere;
-  /* Three lines, then it scrolls. */
-  max-height: 78px;
-  overflow-y: auto;
-}
-#url-line.oneline {
+  border-radius: 14px;
+  padding: 10px 14px;
   white-space: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  max-height: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: border-color 0.15s;
 }
 #url-line:focus-within { border-color: var(--mauve); }
 
-/* A run of the URL belonging to one section. */
-.sect { border-radius: 4px; padding: 1px 0; }
-.sect.hot { background: rgba(203, 166, 247, 0.12); }
-.sect.on { background: rgba(203, 166, 247, 0.18); box-shadow: inset 0 -2px 0 var(--mauve); }
-
-/* A part: click to copy (hover mode) or double-click to copy (menu mode). */
-.pt { border-radius: 3px; cursor: pointer; padding: 1px 1px; transition: background 0.1s; }
+/* A part. Click or Enter to act; what the click does is the icon style's
+   choice (see below). */
+.pt {
+  display: inline;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 2px 4px;
+  transition: background 0.15s;
+}
 .pt:hover { background: var(--surface0); }
-.pt.on { background: var(--surface1); box-shadow: inset 0 -2px 0 var(--lavender); }
-.pt.changed, .r-scheme.changed, .r-hashprefix.changed { box-shadow: inset 0 -2px 0 var(--staged); }
-.pt.on.changed { box-shadow: inset 0 -2px 0 var(--staged), 0 0 0 1px var(--lavender); }
-/* An empty segment (`/a//b`) still needs something to click. */
-.pt:empty::before { content: '·'; color: var(--surface2); padding: 0 2px; }
+.pt.on { background: var(--surface1); }
+.pt:empty::before { content: '·'; color: var(--surface2); padding: 0 3px; }
 .pt.readonly { cursor: default; }
 
-/* The brief highlight after a successful copy; no layout shift. */
+/* Flash after a successful copy; brief, not loud. */
 .pt.flash {
   background: var(--green);
   color: var(--base);
-  box-shadow: 0 0 0 2px var(--green);
   animation: pt-flash 500ms ease-out;
 }
 @keyframes pt-flash {
@@ -147,54 +136,52 @@ body {
   100% { background: transparent; color: inherit; }
 }
 
-/* --- Per-part icons --- */
-.pt-ic {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  margin: 0 2px 0 1px;
-  vertical-align: middle;
-}
-.pt-btn {
-  background: transparent;
-  border: none;
-  color: var(--surface2);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 10px;
-  padding: 1px 3px;
-  border-radius: 3px;
-  line-height: 1;
-  transition: color 0.1s, background 0.1s, opacity 0.1s;
-}
-.pt-btn:hover { background: var(--surface0); color: var(--text); }
-.pt-btn.danger:hover { color: var(--red); }
-.pt-btn.menu { font-weight: 700; letter-spacing: 1px; }
-
-/* Hover style: the icons fade in only when the section is hovered or focused;
-   the ⋯ of the menu style is always visible but muted. */
-#url-line[data-style="hover"] .pt-ic { opacity: 0; transition: opacity 0.1s; }
-#url-line[data-style="hover"] .sect:hover .pt-ic,
-#url-line[data-style="hover"] .sect:focus-within .pt-ic { opacity: 1; }
-#url-line[data-style="menu"] .pt-btn.menu { color: var(--surface2); opacity: 0.6; }
-#url-line[data-style="menu"] .sect:hover .pt-btn.menu,
-#url-line[data-style="menu"] .sect:focus-within .pt-btn.menu,
-#url-line[data-style="menu"] .pt.on + .pt-ic .pt-btn.menu { opacity: 1; color: var(--muted); }
-
-/* --- The ⋯ menu (menu mode) --- */
-.pt-menu {
-  position: fixed;
-  z-index: 60;
-  min-width: 180px;
+/* --- Per-part tray ---
+   One floating tray, anchored under the hovered or focused part. The URL
+   itself never shifts; the tray appears, offers its actions, and goes away.
+   The hover style shows copy / edit / delete icons; the menu style shows a
+   labeled list. */
+.pt-tray {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
   background: var(--mantle);
   border: 1px solid var(--surface1);
-  border-radius: 6px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  padding: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  animation: tray-in 0.15s ease-out;
 }
+.pt-tray.menu {
+  flex-direction: column;
+  padding: 6px;
+  gap: 2px;
+  min-width: 220px;
+}
+@keyframes tray-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pt-btn {
+  background: var(--surface0);
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 16px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  line-height: 1;
+  min-width: 34px;
+  min-height: 34px;
+  transition: background 0.1s, color 0.1s;
+}
+.pt-btn:hover { background: var(--surface1); color: var(--text); }
+.pt-btn.danger { color: color-mix(in oklab, var(--red) 70%, var(--muted)); }
+.pt-btn.danger:hover { background: color-mix(in oklab, var(--red) 25%, var(--surface1)); color: var(--red); }
+
 .pt-menu-item {
   background: transparent;
   border: none;
@@ -202,459 +189,148 @@ body {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 4px;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
   font: inherit;
-  font-size: 12px;
+  font-size: 15px;
   text-align: left;
 }
 .pt-menu-item:hover, .pt-menu-item:focus { background: var(--surface0); outline: none; }
 .pt-menu-item .lb { flex: 1; }
-.pt-menu-item .hi { color: var(--surface2); font-size: 10px; font-family: var(--mono); }
+.pt-menu-item .hi { color: var(--surface2); font-size: 12px; font-family: var(--mono-font); }
 
-/* The type-over input, in the bar and in the drawer. */
+/* --- Type-over input --- */
 input.type-over {
-  font-family: var(--mono);
-  font-size: 12.5px;
+  font-family: var(--ui-font);
+  font-size: 16px;
   line-height: 1.4;
-  background: var(--surface0);
+  background: var(--crust);
   border: none;
-  outline: 1px solid var(--mauve);
-  border-radius: 3px;
+  outline: 2px solid var(--mauve);
+  outline-offset: 2px;
+  border-radius: 6px;
   color: var(--text);
-  padding: 0 3px;
-  min-width: 40px;
+  padding: 2px 6px;
+  min-width: 60px;
   max-width: 100%;
 }
 
-/* --- Section strip --- */
-.strip {
-  display: flex;
-  align-items: stretch;
-  padding: 0 12px 8px;
-  flex-shrink: 0;
-}
-.cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--surface0);
-  border-right-width: 0;
-  background: var(--mantle);
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-  max-width: 260px;
-}
-/* By type, not position: the host switch sits between the first two cells. */
-.cell:first-of-type { border-radius: 6px 0 0 6px; }
-.cell:last-of-type { border-radius: 0 6px 6px 0; border-right-width: 1px; }
-.cell:hover { background: var(--surface0); color: var(--text); }
-.cell.on { background: #2b2640; border-color: var(--mauve); color: var(--text); }
-.cell.on + .cell, .cell.on + .host-switch, .cell.on + .host-switch.hidden + .cell { border-left-color: var(--mauve); }
-.cell.empty { opacity: 0.5; }
-.cell .nm { font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; font-size: 10px; }
-.cell .ct {
-  color: var(--surface2);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cell.on .ct, .cell:hover .ct { color: var(--muted); }
-.cell .cv { color: var(--surface2); font-size: 9px; }
-.cell.on .cv { transform: rotate(180deg); }
-.strip .tools { display: flex; gap: 5px; align-items: center; }
-
-/* The host switch: a dropdown of the other hosts in the current host's
-   group, joined to the host cell. Its first option is a label, so picking
-   a host is an action, not a selection that sticks. */
-.host-switch {
-  appearance: none;
-  -webkit-appearance: none;
-  color-scheme: dark;
-  font: inherit;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--mauve);
-  background: var(--mantle);
-  border: 1px solid var(--surface0);
-  border-right-width: 0;
-  padding: 4px 22px 4px 10px;
-  cursor: pointer;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background-image: linear-gradient(45deg, transparent 50%, var(--surface2) 50%),
-    linear-gradient(135deg, var(--surface2) 50%, transparent 50%);
-  background-position: calc(100% - 12px) 55%, calc(100% - 8px) 55%;
-  background-size: 4px 4px, 4px 4px;
-  background-repeat: no-repeat;
-}
-.host-switch:hover { background-color: var(--surface0); color: var(--text); }
-.host-switch option { background: var(--mantle); color: var(--text); font-family: var(--mono); }
-
-/* --- Drawer --- */
-.drawer {
-  border-top: 1px solid var(--surface0);
-  background: var(--mantle);
-  max-height: 260px;
-  overflow-y: auto;
-  flex-shrink: 1;
-  min-height: 0;
-}
-.drawer-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--surface0);
-  position: sticky;
-  top: 0;
-  background: var(--mantle);
-  z-index: 1;
-}
-.drawer-head .t {
-  font-size: 10px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--mauve);
-  font-weight: 700;
-}
-.drawer-head .sub { font-size: 10.5px; color: var(--muted); flex: 1; }
-
-.drow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-bottom: 1px solid rgba(36, 36, 53, 0.6);
-  font-family: var(--mono);
-  font-size: 12px;
-  cursor: pointer;
-}
-.drow:hover { background: #242436; }
-.drow.on { background: #2a2a3f; }
-.drow.changed { box-shadow: inset 2px 0 0 var(--staged); }
-.drow .n {
-  width: 18px;
-  color: var(--surface2);
-  font-size: 10px;
-  text-align: right;
-  flex-shrink: 0;
-}
-.drow .k { color: var(--blue); flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drow .eq { color: var(--surface2); }
-.drow .eq.none { font-size: 10px; font-family: inherit; }
-.drow .v { color: var(--green); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drow .v.seg { color: var(--peach); }
-.drow .v.ro, .drow .k.ro { cursor: default; }
-.drow [data-edit] { border-radius: 3px; padding: 1px 2px; }
-.drow [data-edit]:hover { background: var(--surface0); }
-.drow .acts { display: flex; gap: 2px; opacity: 0; flex-shrink: 0; }
-.drow:hover .acts, .drow.on .acts, .drow:focus-within .acts { opacity: 1; }
-.drow input.type-over { flex: 1; min-width: 0; font-size: 12px; }
-
-/* A staged deletion: still on screen, still restorable (F3). */
-.drow.removed { color: var(--muted); cursor: default; }
-.drow.removed:hover { background: transparent; }
-.drow.removed .gone { flex: 1; min-width: 0; text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drow.removed .acts { opacity: 1; }
-
-.iconb {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  line-height: 1;
-  font-family: inherit;
-}
-.iconb:hover { background: var(--surface0); color: var(--text); }
-.iconb.danger:hover { color: var(--red); }
-
-.peelbox { padding: 7px 12px 10px 42px; background: var(--crust); border-bottom: 1px solid var(--surface0); }
-.peelbox .lbl {
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 5px 0 2px;
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-.peelbox pre {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--muted);
-  background: var(--base);
-  border-radius: 4px;
-  padding: 5px 7px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 88px;
-  overflow: auto;
-}
-.peelbox pre.last { color: var(--text); }
-.peelbox .peel-tools { display: flex; gap: 5px; margin-top: 7px; }
-
-.hint { font-size: 11px; color: var(--muted); padding: 10px 12px; }
-
-/* --- Badges --- */
-.badge {
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-radius: 3px;
-  padding: 1px 4px;
-  background: var(--surface0);
-  color: var(--muted);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  flex-shrink: 0;
-}
-.badge.encoded { color: var(--yellow); }
-.badge.url { color: var(--teal); }
-.badge.base64, .badge.jwt { color: var(--pink); }
-.badge.json { color: var(--lavender); }
-
-/* --- Keyboard hints --- */
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  padding: 4px 12px;
-  background: var(--crust);
-  border-top: 1px solid var(--surface0);
-  font-size: 10px;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.keys kbd {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--text);
-  background: var(--surface0);
-  border-radius: 3px;
-  padding: 0 4px;
-}
-
-/* --- Buttons --- */
-.btn {
-  background: var(--surface0);
-  border: 1px solid var(--surface1);
-  border-radius: 4px;
-  color: var(--text);
-  cursor: pointer;
-  font-size: 11px;
-  font-family: inherit;
-  padding: 4px 9px;
-  white-space: nowrap;
-  transition: background 0.1s, border-color 0.1s;
-}
-.btn:hover { background: var(--surface1); }
-.btn[aria-pressed="true"] { background: #2b2640; border-color: var(--mauve); }
-.btn-primary { background: var(--mauve); border-color: var(--mauve); color: var(--base); font-weight: 600; }
-.btn-primary:hover { background: var(--lavender); border-color: var(--lavender); }
-.btn-danger { color: var(--red); }
-.btn-danger:hover { background: #3d2a2e; border-color: var(--red); }
-.btn:disabled { opacity: 0.45; cursor: default; }
-.btn:disabled:hover { background: var(--surface0); }
-.btn-primary:disabled:hover { background: var(--mauve); }
-
-/* --- Status bar: the only place an edit leaves the popup --- */
-.status-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-top: 1px solid var(--surface0);
-  background: var(--mantle);
-  flex-shrink: 0;
-}
-.change-summary { flex: 1; font-size: 11px; color: var(--muted); min-width: 0; }
-.status-bar.dirty .change-summary { color: var(--staged); font-weight: 600; }
-
-/* --- Toast: errors and confirmations, floating over the status bar --- */
+/* --- Toast --- */
 .toast {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 42px;
-  padding: 6px 10px;
-  border-radius: 5px;
-  background: #3d2a2e;
-  color: var(--red);
-  border: 1px solid var(--red);
-  font-size: 12px;
-  z-index: 40;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.85);
+  color: var(--text);
+  font-size: 14px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  max-width: 70vw;
   overflow-wrap: anywhere;
 }
-.toast.notice { background: #2a3d2e; color: var(--green); border-color: var(--green); }
-
+.toast.notice { background: var(--green); color: var(--base); }
+.toast.error { background: var(--red); color: var(--base); }
 .hidden { display: none !important; }
 
+/* --- Focus ring --- */
+:focus-visible { outline: 2px solid var(--mauve); outline-offset: 2px; border-radius: 6px; }
 ::placeholder { color: var(--muted); opacity: 1; }
-:focus-visible { outline: 2px solid var(--mauve); outline-offset: 1px; }
 
-::-webkit-scrollbar { width: 5px; height: 5px; }
+/* --- Scrollbar inside the bar --- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--surface1); border-radius: 3px; }
 
-/* --- Options page (options.html): the same palette, its own layout --- */
+/* --- Narrow viewports: keep 44px tap targets on a touch screen --- */
+@media (max-width: 599px) {
+  body { width: auto; }
+  #app { padding: 12px 12px 100px; }
+  #url-line { font-size: 17px; line-height: 1.6; padding: 12px 14px; }
+  .pt-btn { min-width: 44px; min-height: 44px; font-size: 17px; padding: 8px 10px; }
+  .pt-menu-item { padding: 14px 16px; font-size: 16px; }
+}
+
+/* ===== Options page ===== */
 body.options {
   width: auto;
   min-width: 320px;
-  max-width: 720px;
+  max-width: 760px;
   overflow: auto;
-  padding: 18px 20px 24px;
-  font-size: 13px;
-  line-height: 1.5;
+  padding: 24px 28px;
+  font-size: 14px;
+  line-height: 1.55;
 }
 .opts h1 {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--mauve);
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
-.opts h2 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-.opts p { color: var(--muted); margin-bottom: 10px; }
-.opts label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.opts h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+.opts p { color: var(--muted); margin-bottom: 12px; }
+.opts label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .opts textarea {
   display: block;
   width: 100%;
   min-height: 140px;
   resize: vertical;
-  font-family: var(--mono);
-  font-size: 12.5px;
+  font-family: var(--mono-font);
+  font-size: 13px;
   line-height: 1.6;
   background: var(--crust);
   color: var(--text);
   border: 1px solid var(--surface0);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: 10px;
+  padding: 10px 12px;
 }
 .opts textarea:focus { outline: none; border-color: var(--mauve); }
-.opts section + section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--surface0); }
-.opts-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.opts-row label { margin-bottom: 0; flex: 0 0 180px; font-weight: 600; color: var(--text); font-size: 12px; }
+.opts section + section { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--surface0); }
+.opts-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.opts-row label { margin-bottom: 0; flex: 0 0 200px; font-weight: 600; color: var(--text); font-size: 13px; }
 .opts-select {
   flex: 1;
-  min-width: 240px;
+  min-width: 260px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   background: var(--crust);
   color: var(--text);
   border: 1px solid var(--surface0);
-  border-radius: 6px;
-  padding: 7px 10px;
+  border-radius: 10px;
+  padding: 10px 12px;
   color-scheme: light dark;
 }
 .opts-select:focus { outline: none; border-color: var(--mauve); }
-.opts .problems { margin: 6px 0 0; font-size: 12px; color: var(--red); }
+.opts .problems { margin: 8px 0 0; font-size: 13px; color: var(--red); }
 .opts .problems:empty { display: none; }
 .opts .problems div { margin-bottom: 2px; overflow-wrap: anywhere; }
-.opts .problems code { font-family: var(--mono); background: var(--surface0); border-radius: 3px; padding: 0 3px; }
-.opts .opts-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.opts .summary { flex: 1; font-size: 12px; color: var(--muted); min-width: 0; }
+.opts .problems code { font-family: var(--mono-font); background: var(--surface0); border-radius: 4px; padding: 0 4px; }
+.opts .opts-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.opts .summary { flex: 1; font-size: 13px; color: var(--muted); min-width: 0; }
 .opts .summary.saved { color: var(--green); }
 .opts .summary.failed { color: var(--red); }
-.opts .opts-note { font-size: 11.5px; margin-top: 12px; }
-.opts .btn { font-size: 12px; padding: 6px 14px; }
+.opts .opts-note { font-size: 12.5px; margin-top: 14px; }
 
-/* --- Narrow viewports ---
-   Everything above is the 800-wide layout and holds unchanged at 800 and up.
-   Below it the shell is fluid: nothing is hidden, the bar wraps or scrolls
-   inside itself, and every control is a 44px tap target with no hover-only
-   action, because the one real mobile host (Firefox for Android) opens the
-   popup full-width on a touch screen. */
-@media (max-width: 799px) {
-  body { overflow: visible; }
-  #app { max-height: none; }
-
-  .pop-head { padding: 6px 12px; }
-  .pop-head h1 { margin-right: 4px; }
-
-  .btn { min-height: 44px; padding: 0 12px; font-size: 12px; }
-  .iconb { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 14px; }
-
-  /* Each line of the bar is a 44px band, so every part is a full-height target. */
-  #url-line { font-size: 14px; line-height: 44px; padding: 0 8px; max-height: 134px; scrollbar-width: thin; scrollbar-color: var(--surface1) transparent; }
-  #url-line.oneline { line-height: 44px; }
-  .pt { padding: 13px 3px; }
-  input.type-over { font-size: 14px; padding: 6px 4px; line-height: 1.4; }
-  .bar { align-items: center; }
-  .bar-lock { padding-top: 0; }
-  .bar-tools { padding-top: 0; }
-
-  /* The cells give way before the strip overflows; their text is already ellipsed. */
-  .cell { min-height: 44px; padding: 4px 12px; font-size: 12px; min-width: 0; }
-  .cell .nm { font-size: 11px; }
-  .cell .ct { font-size: 11.5px; min-width: 0; }
-  .host-switch { min-height: 44px; font-size: 12px; }
-  .strip .tools { gap: 6px; flex-shrink: 0; }
-
-  /* One scroll region, the page, rather than a drawer scrolling inside it;
-     the head then sticks to the top of the viewport instead. */
-  .drawer { max-height: none; overflow: visible; }
-  .drawer-head { flex-wrap: wrap; padding: 6px 12px; }
-  .drawer-head .t { font-size: 11px; }
-  .drawer-head .sub { font-size: 11.5px; }
-  .drow { min-height: 44px; font-size: 13px; padding: 2px 8px 2px 12px; gap: 6px; }
-  .drow .n { font-size: 11px; }
-  /* The row actions have no hover to wait for on a touch screen. */
-  .drow .acts { opacity: 1; }
-  .drow input.type-over { font-size: 13px; }
-  .peelbox { padding: 7px 12px 10px; }
-  .peelbox pre { font-size: 12px; max-height: 132px; scrollbar-width: thin; scrollbar-color: var(--surface1) transparent; }
-  .peelbox .peel-tools { flex-wrap: wrap; }
-  .hint { font-size: 12px; padding: 12px; }
-
-  /* Keyboard hints are noise on a screen with no keyboard. */
-  .keys { display: none; }
-
-  .status-bar { padding: 8px 12px; }
-  .change-summary { font-size: 12px; }
-  /* The page scrolls, so the toast pins to the viewport rather than the app. */
-  .toast { position: fixed; bottom: 12px; font-size: 13px; }
+.btn {
+  background: var(--surface0);
+  border: 1px solid var(--surface1);
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  font-family: inherit;
+  padding: 10px 18px;
+  white-space: nowrap;
+  transition: background 0.1s, border-color 0.1s;
 }
-
-/* A phone: the bar's tools, the section cells and the action row stack. */
-@media (max-width: 599px) {
-  .bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
-  .bar-lock { display: none; }
-  #url-line { flex: 1 1 100%; }
-  .bar-tools { margin-left: auto; }
-
-  /* Dense, so the host switch can take a full row under the host cell while
-     the four cells still pair up two to a row around it. */
-  .strip { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; gap: 6px; }
-  .strip .grow { display: none; }
-  .cell { border-right-width: 1px; border-radius: 6px; max-width: none; min-width: 0; }
-  .cell:first-of-type, .cell:last-of-type { border-radius: 6px; }
-  .cell.on + .cell, .cell.on + .host-switch, .cell.on + .host-switch.hidden + .cell { border-left-color: var(--surface0); }
-  .host-switch { grid-column: 1 / -1; border-right-width: 1px; border-radius: 6px; max-width: none; }
-  .cell .ct { flex: 1; min-width: 0; }
-  .strip .tools { grid-column: 1 / -1; }
-  .strip .tools .btn { flex: 1; }
-
-  /* Head: title and count on the first row, then the buttons two to a row. */
-  .drawer-head .sub { flex: 1 1 calc(100% - 90px); }
-  .drawer-head .btn { flex: 1 1 40%; }
-  .drow .k { max-width: 35%; }
-
-  .status-bar { flex-wrap: wrap; gap: 6px; }
-  .change-summary { flex: 1 1 100%; }
-  .change-summary:empty { display: none; }
-  .status-bar .btn { flex: 1; }
-}
+.btn:hover { background: var(--surface1); }
+.btn-primary { background: var(--mauve); border-color: var(--mauve); color: var(--base); font-weight: 600; }
+.btn-primary:hover { background: var(--lavender); border-color: var(--lavender); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:disabled:hover { background: var(--surface0); }
