@@ -501,3 +501,116 @@ test('setHost refuses a scheme a file URL cannot switch to', () => {
   assert.deepEqual(setHost(model, 'https://example.com'), { ok: false, error: BAD_HOST });
   assert.equal(buildUrl(model), 'file:///tmp/notes.txt');
 });
+
+// --- Hash routes ---
+//
+// SPA URLs that keep the whole route inside the fragment (`#/foo?bar=1`) used
+// to be opaque: the extension treated the hash as one blob. The hashRoute
+// model splits it the same way the pathname and search are split, with the
+// same raw-preserving guarantees.
+
+async function importHash() {
+  return await import('./url-model.js');
+}
+
+test('a plain fragment is still a free-text hash', async () => {
+  const model = parseUrl('https://example.com/p#section-2');
+  assert.equal(model.hash, '#section-2');
+  assert.equal(model.hashRoute, null);
+  assert.equal(buildUrl(model), 'https://example.com/p#section-2');
+});
+
+test('a hash that starts with #/ parses as a SPA route', async () => {
+  const url = 'https://test-iq.smight-mgt.de/#/insights/0d4aac50-febc-4c88-947e-4a448465f806?from=2026-11-03T23:00:00.000Z&until=2026-12-03T22:59:59.999Z';
+  const model = parseUrl(url);
+  assert.equal(model.hash, '');
+  assert.ok(model.hashRoute);
+  assert.equal(model.hashRoute.prefix, '#/');
+  assert.deepEqual(model.hashRoute.segments.map(s => s.text), ['insights', '0d4aac50-febc-4c88-947e-4a448465f806']);
+  assert.deepEqual(model.hashRoute.entries.map(e => [e.key, e.value]),
+    [['from', '2026-11-03T23:00:00.000Z'], ['until', '2026-12-03T22:59:59.999Z']]);
+  assert.equal(buildUrl(model), url);
+});
+
+test('#!/ is recognised and kept on round-trip', () => {
+  const url = 'https://example.com/#!/dashboard?view=week';
+  const model = parseUrl(url);
+  assert.equal(model.hashRoute.prefix, '#!/');
+  assert.deepEqual(model.hashRoute.segments.map(s => s.text), ['dashboard']);
+  assert.equal(buildUrl(model), url);
+});
+
+test('a bare fragment is not a route', () => {
+  const model = parseUrl('https://example.com/p#notaroute');
+  assert.equal(model.hashRoute, null);
+  assert.equal(model.hash, '#notaroute');
+});
+
+test('an empty hash-route path round-trips', () => {
+  const model = parseUrl('https://example.com/#/');
+  assert.equal(model.hashRoute.prefix, '#/');
+  assert.deepEqual(model.hashRoute.segments, []);
+  assert.equal(buildUrl(model), 'https://example.com/#/');
+});
+
+test('setHashSegment replaces one hash-route segment without touching the rest', async () => {
+  const { setHashSegment } = await importHash();
+  const model = parseUrl('https://example.com/#/insights/abc?from=x');
+  assert.deepEqual(setHashSegment(model, 1, 'xyz'), { ok: true });
+  assert.equal(buildUrl(model), 'https://example.com/#/insights/xyz?from=x');
+});
+
+test('setHashValue preserves the rest of the hash-route query', async () => {
+  const { setHashValue } = await importHash();
+  const model = parseUrl('https://example.com/#/p?from=A&until=B');
+  assert.deepEqual(setHashValue(model, 0, 'new'), { ok: true });
+  assert.equal(buildUrl(model), 'https://example.com/#/p?from=new&until=B');
+});
+
+test('deleteHashSegment and deleteHashEntry re-emit the route without the removed piece', async () => {
+  const { deleteHashSegment, deleteHashEntry } = await importHash();
+  const model = parseUrl('https://example.com/#/a/b/c?x=1&y=2');
+  deleteHashSegment(model, 1);
+  deleteHashEntry(model, 0);
+  assert.equal(buildUrl(model), 'https://example.com/#/a/c?y=2');
+});
+
+test('addHashEntry appends to the hash-route query', async () => {
+  const { addHashEntry } = await importHash();
+  const model = parseUrl('https://example.com/#/p');
+  assert.deepEqual(addHashEntry(model, 'tab', 'overview'), { ok: true });
+  assert.equal(buildUrl(model), 'https://example.com/#/p?tab=overview');
+});
+
+test('hash-route edit functions refuse a non-routed URL', async () => {
+  const { setHashSegment, setHashValue } = await importHash();
+  const model = parseUrl('https://example.com/p#note');
+  assert.equal(setHashSegment(model, 0, 'x').ok, false);
+  assert.equal(setHashValue(model, 0, 'x').ok, false);
+  assert.equal(buildUrl(model), 'https://example.com/p#note');
+});
+
+test('setHash replaces the whole fragment, recognising a route when the text names one', async () => {
+  const { setHash } = await importHash();
+  const model = parseUrl('https://example.com/p#old');
+  setHash(model, '#/new/path');
+  assert.ok(model.hashRoute);
+  assert.equal(buildUrl(model), 'https://example.com/p#/new/path');
+  setHash(model, 'plain-note');
+  assert.equal(model.hashRoute, null);
+  assert.equal(buildUrl(model), 'https://example.com/p#plain-note');
+  setHash(model, '');
+  assert.equal(buildUrl(model), 'https://example.com/p');
+});
+
+test('toJson splits a hash-routed URL into both halves', () => {
+  const url = 'https://example.com/a/b?x=1#/u/v?y=2';
+  const model = parseUrl(url);
+  const out = toJson(model);
+  // toJson uses null-prototype objects for queries so an edge-case key such
+  // as `__proto__` is an ordinary own property.
+  assert.deepEqual(out.path, ['a', 'b']);
+  assert.deepEqual({ ...out.query }, { x: '1' });
+  assert.deepEqual(out.hash.path, ['u', 'v']);
+  assert.deepEqual({ ...out.hash.query }, { y: '2' });
+});

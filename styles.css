@@ -54,13 +54,17 @@ body {
   min-height: 0;
 }
 
-/* One colour per role, the same as the review's prototypes. */
-.r-scheme, .r-sep, .r-qmark, .r-eq, .r-amp { color: var(--surface2); }
+/* One colour per role, the same as the review's prototypes. The hash-route
+   roles reuse the path and query colours so a routed URL reads the same way
+   its underlying path and query would. */
+.r-scheme, .r-sep, .r-qmark, .r-eq, .r-amp,
+.r-hashsep, .r-hashqmark, .r-hasheq, .r-hashamp { color: var(--surface2); }
+.r-hashprefix { color: var(--teal); font-weight: 600; }
 .r-host { color: var(--mauve); }
 .r-userinfo, .r-port { color: var(--pink); }
-.r-seg { color: var(--peach); }
-.r-key { color: var(--blue); }
-.r-val { color: var(--green); }
+.r-seg, .r-hashseg { color: var(--peach); }
+.r-key, .r-hashkey { color: var(--blue); }
+.r-val, .r-hashval { color: var(--green); }
 .r-hash { color: var(--teal); }
 
 /* --- Header --- */
@@ -121,15 +125,93 @@ body {
 .sect.hot { background: rgba(203, 166, 247, 0.12); }
 .sect.on { background: rgba(203, 166, 247, 0.18); box-shadow: inset 0 -2px 0 var(--mauve); }
 
-/* A part: click to type over it. */
-.pt { border-radius: 3px; cursor: pointer; padding: 1px 1px; }
+/* A part: click to copy (hover mode) or double-click to copy (menu mode). */
+.pt { border-radius: 3px; cursor: pointer; padding: 1px 1px; transition: background 0.1s; }
 .pt:hover { background: var(--surface0); }
 .pt.on { background: var(--surface1); box-shadow: inset 0 -2px 0 var(--lavender); }
-.pt.changed, .r-scheme.changed { box-shadow: inset 0 -2px 0 var(--staged); }
+.pt.changed, .r-scheme.changed, .r-hashprefix.changed { box-shadow: inset 0 -2px 0 var(--staged); }
 .pt.on.changed { box-shadow: inset 0 -2px 0 var(--staged), 0 0 0 1px var(--lavender); }
 /* An empty segment (`/a//b`) still needs something to click. */
 .pt:empty::before { content: '·'; color: var(--surface2); padding: 0 2px; }
 .pt.readonly { cursor: default; }
+
+/* The brief highlight after a successful copy; no layout shift. */
+.pt.flash {
+  background: var(--green);
+  color: var(--base);
+  box-shadow: 0 0 0 2px var(--green);
+  animation: pt-flash 500ms ease-out;
+}
+@keyframes pt-flash {
+  0% { background: var(--green); color: var(--base); }
+  100% { background: transparent; color: inherit; }
+}
+
+/* --- Per-part icons --- */
+.pt-ic {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0 2px 0 1px;
+  vertical-align: middle;
+}
+.pt-btn {
+  background: transparent;
+  border: none;
+  color: var(--surface2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  line-height: 1;
+  transition: color 0.1s, background 0.1s, opacity 0.1s;
+}
+.pt-btn:hover { background: var(--surface0); color: var(--text); }
+.pt-btn.danger:hover { color: var(--red); }
+.pt-btn.menu { font-weight: 700; letter-spacing: 1px; }
+
+/* Hover style: the icons fade in only when the section is hovered or focused;
+   the ⋯ of the menu style is always visible but muted. */
+#url-line[data-style="hover"] .pt-ic { opacity: 0; transition: opacity 0.1s; }
+#url-line[data-style="hover"] .sect:hover .pt-ic,
+#url-line[data-style="hover"] .sect:focus-within .pt-ic { opacity: 1; }
+#url-line[data-style="menu"] .pt-btn.menu { color: var(--surface2); opacity: 0.6; }
+#url-line[data-style="menu"] .sect:hover .pt-btn.menu,
+#url-line[data-style="menu"] .sect:focus-within .pt-btn.menu,
+#url-line[data-style="menu"] .pt.on + .pt-ic .pt-btn.menu { opacity: 1; color: var(--muted); }
+
+/* --- The ⋯ menu (menu mode) --- */
+.pt-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 180px;
+  background: var(--mantle);
+  border: 1px solid var(--surface1);
+  border-radius: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pt-menu-item {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+.pt-menu-item:hover, .pt-menu-item:focus { background: var(--surface0); outline: none; }
+.pt-menu-item .lb { flex: 1; }
+.pt-menu-item .hi { color: var(--surface2); font-size: 10px; font-family: var(--mono); }
 
 /* The type-over input, in the bar and in the drawer. */
 input.type-over {
@@ -463,6 +545,22 @@ body.options {
   padding: 8px 10px;
 }
 .opts textarea:focus { outline: none; border-color: var(--mauve); }
+.opts section + section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--surface0); }
+.opts-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.opts-row label { margin-bottom: 0; flex: 0 0 180px; font-weight: 600; color: var(--text); font-size: 12px; }
+.opts-select {
+  flex: 1;
+  min-width: 240px;
+  font: inherit;
+  font-size: 12.5px;
+  background: var(--crust);
+  color: var(--text);
+  border: 1px solid var(--surface0);
+  border-radius: 6px;
+  padding: 7px 10px;
+  color-scheme: light dark;
+}
+.opts-select:focus { outline: none; border-color: var(--mauve); }
 .opts .problems { margin: 6px 0 0; font-size: 12px; color: var(--red); }
 .opts .problems:empty { display: none; }
 .opts .problems div { margin-bottom: 2px; overflow-wrap: anywhere; }

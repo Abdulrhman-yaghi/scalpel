@@ -15,6 +15,9 @@
 //
 //   role    scheme | userinfo | host | port | sep | seg | qmark | key | eq |
 //           val | amp | hash
+//           - plus, when the fragment is a SPA route (model.hashRoute):
+//           hashprefix | hashsep | hashseg | hashqmark | hashkey | hasheq |
+//           hashval | hashamp
 //   group   origin | path | query | hash
 //   raw     the characters as they appear in the URL
 //   text    the decoded characters, for display and for editing
@@ -42,9 +45,18 @@ export const ROLE_LABEL = {
   val: 'param value',
   amp: 'separator',
   hash: 'fragment',
+  hashprefix: 'fragment route marker',
+  hashsep: 'separator',
+  hashseg: 'fragment path segment',
+  hashqmark: 'separator',
+  hashkey: 'fragment param name',
+  hasheq: 'separator',
+  hashval: 'fragment param value',
+  hashamp: 'separator',
 };
 
-const PUNCT = new Set(['scheme', 'sep', 'qmark', 'eq', 'amp']);
+const PUNCT = new Set(['scheme', 'sep', 'qmark', 'eq', 'amp',
+  'hashprefix', 'hashsep', 'hashqmark', 'hasheq', 'hashamp']);
 
 /** Punctuation: the characters between parts, never a part themselves. */
 export function isPunct(role) {
@@ -115,7 +127,28 @@ export function tokenizeModel(model) {
     });
   }
 
-  if (model.hash) push('hash', model.hash, 'hash', { text: safeDecode(model.hash.slice(1)) });
+  if (model.hashRoute) {
+    const hr = model.hashRoute;
+    push('hashprefix', hr.prefix, 'hash');
+    hr.segments.forEach((seg, index) => {
+      if (index > 0) push('hashsep', '/', 'hash');
+      push('hashseg', seg.raw, 'hash', { text: seg.text, index });
+    });
+    if (hr.trailingSlash && hr.segments.length > 0) push('hashsep', '/', 'hash');
+    if (hr.entries.length > 0) {
+      push('hashqmark', '?', 'hash');
+      hr.entries.forEach((entry, index) => {
+        if (index > 0) push('hashamp', '&', 'hash');
+        push('hashkey', entry.rawKey, 'hash', { text: entry.key, index });
+        if (entry.rawValue !== null) {
+          push('hasheq', '=', 'hash');
+          push('hashval', entry.rawValue, 'hash', { text: entry.value, index });
+        }
+      });
+    }
+  } else if (model.hash) {
+    push('hash', model.hash, 'hash', { text: safeDecode(model.hash.slice(1)) });
+  }
 
   return { text: buildUrl(model), tokens };
 }

@@ -75,7 +75,15 @@ export function decodeQueryPart(raw) {
  * @property {boolean} trailingSlash
  * @property {Entry[]} entries
  * @property {boolean} hasQuery      whether the URL carried a `?` at all
- * @property {string} hash           the raw hash including `#`, or ''
+ * @property {string} hash           the raw hash including `#`, or '' when the URL has no fragment or the hash is routed
+ * @property {HashRoute|null} hashRoute  set when the hash is a SPA route (`#/...` or `#!/...`): its path and query, parsed the same way the URL's are
+ *
+ * @typedef {Object} HashRoute
+ * @property {'#/'|'#!/'} prefix     the leading marker; buildUrl re-emits it
+ * @property {Segment[]} segments
+ * @property {boolean} trailingSlash
+ * @property {Entry[]} entries
+ * @property {boolean} hasQuery
  */
 
 /**
@@ -95,13 +103,38 @@ export function parseUrl(url) {
     ? u.href.slice(0, u.href.length - tail.length)
     : u.origin;
 
+  const hashRoute = parseHashRoute(u.hash);
   return {
     href: u.href,
     prefix,
     ...parsePath(u.pathname),
     entries: parseQuery(u.search),
     hasQuery: u.search !== '',
-    hash: u.hash,
+    hash: hashRoute ? '' : u.hash,
+    hashRoute,
+  };
+}
+
+// SPA routers put everything after the fragment: `#/insights/<uuid>?from=...`.
+// The WHATWG parser does not split that further, so we do, with the same
+// grammar as the real path and query. `#` alone or `#foo` is not a route.
+const HASH_ROUTE_RE = /^#(!?\/)(.*)$/;
+
+function parseHashRoute(hash) {
+  const match = HASH_ROUTE_RE.exec(hash || '');
+  if (!match) return null;
+  const prefix = '#' + match[1];
+  const rest = match[2];
+  const q = rest.indexOf('?');
+  const pathText = q === -1 ? rest : rest.slice(0, q);
+  const searchText = q === -1 ? '' : rest.slice(q);
+  const { segments, trailingSlash } = parsePath('/' + pathText);
+  return {
+    prefix,
+    segments,
+    trailingSlash,
+    entries: parseQuery(searchText),
+    hasQuery: searchText !== '',
   };
 }
 
@@ -256,7 +289,7 @@ export function isHostOf(model, text) {
 
 /** @param {UrlModel} model @returns {string} */
 export function buildUrl(model) {
-  return model.prefix + buildPath(model) + buildQuery(model) + model.hash;
+  return model.prefix + buildPath(model) + buildQuery(model) + buildHash(model);
 }
 
 function buildPath({ segments, trailingSlash }) {
@@ -270,6 +303,20 @@ function buildQuery({ entries }) {
   return '?' + entries
     .map(e => (e.rawValue === null ? e.rawKey : e.rawKey + '=' + e.rawValue))
     .join('&');
+}
+
+function buildHash(model) {
+  if (!model.hashRoute) return model.hash;
+  const hr = model.hashRoute;
+  const path = hr.segments.length === 0
+    ? ''
+    : hr.segments.map(s => s.raw).join('/') + (hr.trailingSlash ? '/' : '');
+  const q = hr.entries.length === 0
+    ? ''
+    : '?' + hr.entries
+      .map(e => (e.rawValue === null ? e.rawKey : e.rawKey + '=' + e.rawValue))
+      .join('&');
+  return hr.prefix + path + q;
 }
 
 // --- Edits ---
@@ -387,18 +434,129 @@ export function setHost(model, text) {
 /**
  * The model as plain JSON, for Copy All: the decoded path segments in order,
  * and the query as an object where a key that repeats carries an array of its
- * values, so `tag=a&tag=b` is not flattened to the last one (F5).
+ * values, so `tag=a&tag=b` is not flattened to the last one (F5). A hash-routed
+ * URL carries the fragment's path and query the same way under `hash`.
  *
  * @param {UrlModel} model
- * @returns {{path: string[], query: Object}}
+ * @returns {{path: string[], query: Object, hash?: {path: string[], query: Object}}}
  */
 export function toJson(model) {
-  // A null prototype so a key such as `__proto__` is an ordinary own property.
-  const query = Object.create(null);
-  for (const { key, value } of model.entries) {
-    if (!Object.hasOwn(query, key)) query[key] = value;
-    else if (Array.isArray(query[key])) query[key].push(value);
-    else query[key] = [query[key], value];
+  const makeQuery = (entries) => {
+    // A null prototype so a key such as `__proto__` is an ordinary own property.
+    const q = Object.create(null);
+    for (const { key, value } of entries) {
+      if (!Object.hasOwn(q, key)) q[key] = value;
+      else if (Array.isArray(q[key])) q[key].push(value);
+      else q[key] = [q[key], value];
+    }
+    return q;
+  };
+  const out = {
+    path: model.segments.map(s => s.text),
+    query: makeQuery(model.entries),
+  };
+  if (model.hashRoute) {
+    out.hash = {
+      path: model.hashRoute.segments.map(s => s.text),
+      query: makeQuery(model.hashRoute.entries),
+    };
   }
-  return { path: model.segments.map(s => s.text), query };
+  return out;
+}
+
+// --- Hash-route edits ---
+//
+// The same four grammar functions as above, but on model.hashRoute. They give
+// a hash-routed URL - the SPA pattern where the whole route lives in the
+// fragment - the same editability its regular path and query already have.
+
+/** @returns {{ok: true} | {ok: false, error: string}} */
+function requireHashRoute(model) {
+  return model.hashRoute ? null : reject('This URL has no hash route.');
+}
+
+export function setHashSegment(model, index, text) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  const trimmed = text.trim();
+  if (trimmed === '') return reject(BLANK_SEGMENT);
+  model.hashRoute.segments[index] = { raw: encodeSegment(trimmed), text: trimmed };
+  return OK;
+}
+
+export function deleteHashSegment(model, index) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  model.hashRoute.segments.splice(index, 1);
+  return OK;
+}
+
+export function setHashKey(model, index, text) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  const trimmed = text.trim();
+  if (trimmed === '') return reject(BLANK_KEY);
+  const entry = model.hashRoute.entries[index];
+  entry.rawKey = encodeQueryPart(trimmed);
+  entry.key = trimmed;
+  return OK;
+}
+
+export function setHashValue(model, index, text) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  const entry = model.hashRoute.entries[index];
+  if (text === '' && entry.rawValue === null) return OK;
+  entry.rawValue = encodeQueryPart(text);
+  entry.value = text;
+  return OK;
+}
+
+export function deleteHashEntry(model, index) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  model.hashRoute.entries.splice(index, 1);
+  return OK;
+}
+
+export function addHashEntry(model, key, value) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  const trimmedKey = key.trim();
+  if (trimmedKey === '') return reject(BLANK_KEY);
+  model.hashRoute.entries.push({
+    rawKey: encodeQueryPart(trimmedKey),
+    rawValue: encodeQueryPart(value),
+    key: trimmedKey,
+    value,
+  });
+  model.hashRoute.hasQuery = true;
+  return OK;
+}
+
+export function clearHashEntries(model) {
+  const bad = requireHashRoute(model);
+  if (bad) return bad;
+  model.hashRoute.entries.length = 0;
+  return OK;
+}
+
+/** Replace the whole fragment with a free-text one; drops any hash-route structure. */
+export function setHash(model, text) {
+  const s = String(text ?? '');
+  if (s === '') {
+    model.hash = '';
+    model.hashRoute = null;
+    return OK;
+  }
+  const withHash = s.startsWith('#') ? s : '#' + s;
+  const route = parseHashRoute(withHash);
+  if (route) {
+    model.hash = '';
+    model.hashRoute = route;
+  } else {
+    model.hash = withHash;
+    model.hashRoute = null;
+  }
+  return OK;
 }

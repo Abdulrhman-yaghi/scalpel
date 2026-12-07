@@ -1,14 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="graphite">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Snatch URL settings</title>
   <link rel="stylesheet" href="styles.css">
+  <link id="theme-link" rel="stylesheet" href="theme-graphite.css">
 </head>
 <body class="options">
   <main class="opts">
     <h1>Snatch URL settings</h1>
+
+    <section>
+      <h2>Appearance</h2>
+      <p>The popup's palette and the way per-part actions are reached.</p>
+      <div class="opts-row">
+        <label for="theme">Theme</label>
+        <select id="theme" class="opts-select">
+          <option value="graphite">Graphite — deep charcoal, cool blue accent (default)</option>
+          <option value="paper">Paper — warm off-white, burnt orange accent</option>
+          <option value="midnight">Midnight — deep navy, cyan accent</option>
+          <option value="catppuccin">Catppuccin — mauve and teal (original)</option>
+        </select>
+      </div>
+      <div class="opts-row">
+        <label for="iconStyle">Per-part actions in the bar</label>
+        <select id="iconStyle" class="opts-select">
+          <option value="hover">Hover icons — a copy / edit / delete icon row appears beside each part. Single-click copies.</option>
+          <option value="menu">Menu — a ⋯ button beside each part opens a menu. Double-click copies, triple-click edits.</option>
+        </select>
+      </div>
+    </section>
 
     <section>
       <h2>Host groups</h2>

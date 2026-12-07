@@ -26,6 +26,14 @@ import {
   deleteEntry,
   addEntry,
   setHost,
+  setHash,
+  setHashSegment,
+  deleteHashSegment,
+  setHashKey,
+  setHashValue,
+  deleteHashEntry,
+  addHashEntry,
+  clearHashEntries,
   normalizeHost,
 } from './url-model.js';
 
@@ -61,6 +69,10 @@ export function createDraft(url) {
   if (!base || !work) return null;
   work.segments.forEach((s, i) => { s.uid = `seg-${i}`; });
   work.entries.forEach((e, i) => { e.uid = `ent-${i}`; });
+  if (work.hashRoute) {
+    work.hashRoute.segments.forEach((s, i) => { s.uid = `hseg-${i}`; });
+    work.hashRoute.entries.forEach((e, i) => { e.uid = `hent-${i}`; });
+  }
   return { base, work, removed: [] };
 }
 
@@ -77,10 +89,16 @@ export function baseUrl(draft) {
 // --- Row status ---
 
 function baseRow(draft, kind, uid) {
-  const match = /^(seg|ent)-(\d+)$/.exec(uid);
+  const match = /^(seg|ent|hseg|hent)-(\d+)$/.exec(uid);
   if (!match) return null;
-  const list = kind === 'segment' ? draft.base.segments : draft.base.entries;
-  return list[Number(match[2])] ?? null;
+  const n = Number(match[2]);
+  const hr = draft.base.hashRoute;
+  const list = kind === 'segment' ? draft.base.segments
+    : kind === 'entry' ? draft.base.entries
+      : kind === 'hashSegment' ? (hr ? hr.segments : [])
+        : kind === 'hashEntry' ? (hr ? hr.entries : [])
+          : [];
+  return list[n] ?? null;
 }
 
 /**
@@ -90,9 +108,17 @@ function baseRow(draft, kind, uid) {
 export function rowStatus(draft, kind, row) {
   const original = baseRow(draft, kind, row.uid);
   if (!original) return 'added';
-  if (kind === 'segment') return original.raw === row.raw ? 'unchanged' : 'modified';
+  if (kind === 'segment' || kind === 'hashSegment') return original.raw === row.raw ? 'unchanged' : 'modified';
   const same = original.rawKey === row.rawKey && original.rawValue === row.rawValue;
   return same ? 'unchanged' : 'modified';
+}
+
+/**
+ * Whether the non-routed fragment differs from the tab's.
+ * @returns {'modified'|'unchanged'}
+ */
+export function hashStatus(draft) {
+  return draft.work.hash === draft.base.hash ? 'unchanged' : 'modified';
 }
 
 /**
@@ -104,12 +130,16 @@ export function hostStatus(draft) {
   return draft.work.prefix === draft.base.prefix ? 'unchanged' : 'modified';
 }
 
-/** How many parts the user has touched: the host, edits, additions and deletions. */
+/** How many parts the user has touched: the host, fragment, edits, additions and deletions. */
 export function changeCount(draft) {
   const touched = (kind, rows) => rows.filter(r => rowStatus(draft, kind, r) !== 'unchanged').length;
+  const hr = draft.work.hashRoute;
   return (hostStatus(draft) === 'modified' ? 1 : 0)
+    + (hashStatus(draft) === 'modified' ? 1 : 0)
     + touched('segment', draft.work.segments)
     + touched('entry', draft.work.entries)
+    + (hr ? touched('hashSegment', hr.segments) : 0)
+    + (hr ? touched('hashEntry', hr.entries) : 0)
     + draft.removed.length;
 }
 
@@ -159,6 +189,34 @@ export function editValue(draft, index, text) {
   return setValue(draft.work, index, text);
 }
 
+/** Replace the whole non-routed fragment (or turn free text into a route). */
+export function editHash(draft, text) {
+  return setHash(draft.work, text);
+}
+
+export function editHashSegment(draft, index, text) {
+  const hr = draft.work.hashRoute;
+  if (!hr) return { ok: false, error: 'No hash route.' };
+  const { uid } = hr.segments[index];
+  const result = setHashSegment(draft.work, index, text);
+  if (result.ok) hr.segments[index].uid = uid;
+  return result;
+}
+
+export function editHashKey(draft, index, text) {
+  return setHashKey(draft.work, index, text);
+}
+
+export function editHashValue(draft, index, text) {
+  return setHashValue(draft.work, index, text);
+}
+
+export function addHashParam(draft, key, value) {
+  const result = addHashEntry(draft.work, key, value);
+  if (result.ok) draft.work.hashRoute.entries.at(-1).uid = newUid('hent');
+  return result;
+}
+
 export function addParam(draft, key, value) {
   const result = addEntry(draft.work, key, value);
   if (result.ok) draft.work.entries.at(-1).uid = newUid('ent');
@@ -195,6 +253,23 @@ export function removeEntry(draft, index) {
   return deleteEntry(draft.work, index);
 }
 
+export function removeHashSegment(draft, index) {
+  const hr = draft.work.hashRoute;
+  if (!hr) return { ok: false, error: 'No hash route.' };
+  const item = hr.segments[index];
+  stageRemoval(draft, 'hashSegment', index, '#/' + item.text, item);
+  return deleteHashSegment(draft.work, index);
+}
+
+export function removeHashEntry(draft, index) {
+  const hr = draft.work.hashRoute;
+  if (!hr) return { ok: false, error: 'No hash route.' };
+  const item = hr.entries[index];
+  const label = '#?' + (item.rawValue === null ? item.key : `${item.key}=${item.value}`);
+  stageRemoval(draft, 'hashEntry', index, label, item);
+  return deleteHashEntry(draft.work, index);
+}
+
 /**
  * Clear All, staged. Removing from the end keeps each recorded index right,
  * and the removals are listed in their original order so the ghost rows read
@@ -203,6 +278,17 @@ export function removeEntry(draft, index) {
 export function clearQuery(draft) {
   const from = draft.removed.length;
   for (let i = draft.work.entries.length - 1; i >= 0; i -= 1) removeEntry(draft, i);
+  const cleared = draft.removed.splice(from).sort((a, b) => a.index - b.index);
+  draft.removed.push(...cleared);
+  return { ok: true };
+}
+
+/** Same as clearQuery but for the fragment-as-route's entries. */
+export function clearHashQuery(draft) {
+  const hr = draft.work.hashRoute;
+  if (!hr) return { ok: false, error: 'No hash route.' };
+  const from = draft.removed.length;
+  for (let i = hr.entries.length - 1; i >= 0; i -= 1) removeHashEntry(draft, i);
   const cleared = draft.removed.splice(from).sort((a, b) => a.index - b.index);
   draft.removed.push(...cleared);
   return { ok: true };
@@ -240,9 +326,16 @@ export function restoreRemoved(draft, uid) {
   const at = draft.removed.findIndex(r => r.uid === uid);
   if (at === -1) return { ok: false, error: 'Nothing to restore.' };
   const [removed] = draft.removed.splice(at, 1);
-  const list = removed.kind === 'segment' ? draft.work.segments : draft.work.entries;
+  const hr = draft.work.hashRoute;
+  const list = removed.kind === 'segment' ? draft.work.segments
+    : removed.kind === 'entry' ? draft.work.entries
+      : removed.kind === 'hashSegment' ? (hr ? hr.segments : null)
+        : removed.kind === 'hashEntry' ? (hr ? hr.entries : null)
+          : null;
+  if (!list) return { ok: false, error: 'Target list is gone.' };
   list.splice(Math.min(removed.index, list.length), 0, removed.item);
   if (removed.kind === 'entry') draft.work.hasQuery = true;
+  if (removed.kind === 'hashEntry' && hr) hr.hasQuery = true;
   return { ok: true };
 }
 

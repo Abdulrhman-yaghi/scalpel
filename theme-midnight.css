@@ -1,0 +1,23 @@
+/* Snatch URL - theme-midnight.css
+   Deep navy with a cyan accent. Modern, cool-toned. */
+
+:root[data-theme="midnight"] {
+  --base: #0a0f1e;
+  --mantle: #111730;
+  --crust: #0f1529;
+  --surface0: #1c243d;
+  --surface1: #2b3453;
+  --surface2: #6e7799;
+  --text: #e8ebf5;
+  --muted: #9ba2bb;
+  --mauve: #76e4f7;
+  --lavender: #9fe8f8;
+  --blue: #b6a6ed;
+  --green: #86d7a5;
+  --peach: #ffcb8b;
+  --yellow: #e8d294;
+  --red: #e88aa0;
+  --teal: #86d7a5;
+  --pink: #d3a6ed;
+  --staged: #e8d294;
+}

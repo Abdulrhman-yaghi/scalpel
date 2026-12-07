@@ -18,17 +18,26 @@ import {
   draftUrl,
   rowStatus,
   hostStatus,
+  hashStatus,
   changeSummary,
   isDirty,
   editSegment,
   editKey,
   editValue,
   editHost,
+  editHash,
+  editHashSegment,
+  editHashKey,
+  editHashValue,
   addParam,
+  addHashParam,
   discardAdded,
   removeSegment,
   removeEntry,
+  removeHashSegment,
+  removeHashEntry,
   clearQuery,
+  clearHashQuery,
   cleanTracking,
   restoreRemoved,
   revert,
@@ -48,7 +57,12 @@ let editing = null;               // the open type-over input, if any
 
 const CANNOT_EDIT = "Can't edit this page.";
 const SECTION_NAME = { origin: 'host', path: 'path', query: 'query', hash: 'fragment' };
-const EDITABLE = new Set(['seg', 'key', 'val']);
+const EDITABLE = new Set(['seg', 'key', 'val', 'host', 'hash', 'hashseg', 'hashkey', 'hashval']);
+
+// A copy-only part: the extension can read it, but editing in place would
+// mean rewriting the whole fragment free-form - which is still available via
+// the drawer's edit button for 'hash'.
+const DELETABLE = new Set(['seg', 'key', 'val', 'hashseg', 'hashkey', 'hashval']);
 
 // --- DOM helpers ---
 
@@ -130,11 +144,16 @@ function plainOf(t) {
 function rowOf(t) {
   if (t.role === 'seg') return { kind: 'segment', row: draft.work.segments[t.index] };
   if (t.role === 'key' || t.role === 'val') return { kind: 'entry', row: draft.work.entries[t.index] };
+  const hr = draft.work.hashRoute;
+  if (hr && t.role === 'hashseg') return { kind: 'hashSegment', row: hr.segments[t.index] };
+  if (hr && (t.role === 'hashkey' || t.role === 'hashval')) return { kind: 'hashEntry', row: hr.entries[t.index] };
   return null;
 }
 
 function statusOf(t) {
   if (t.role === 'scheme' || t.role === 'host' || t.role === 'port') return hostStatus(draft);
+  if (t.role === 'hash') return hashStatus(draft);
+  if (t.role === 'hashprefix') return hashStatus(draft);
   const r = rowOf(t);
   return r ? rowStatus(draft, r.kind, r.row) : 'unchanged';
 }
@@ -152,11 +171,21 @@ function paramOf(index) {
   };
 }
 
+function hashParamOf(index) {
+  return {
+    key: tok.tokens.find(t => t.role === 'hashkey' && t.index === index),
+    val: tok.tokens.find(t => t.role === 'hashval' && t.index === index) || null,
+  };
+}
+
 /** A sentence naming a part, for aria-labels. */
 function describe(t) {
   if (t.role === 'seg') return `path segment ${t.index + 1}`;
   if (t.role === 'key') return `name of parameter ${t.index + 1}`;
   if (t.role === 'val') return `value of ${paramOf(t.index).key.text || `parameter ${t.index + 1}`}`;
+  if (t.role === 'hashseg') return `fragment path segment ${t.index + 1}`;
+  if (t.role === 'hashkey') return `name of fragment parameter ${t.index + 1}`;
+  if (t.role === 'hashval') return `value of ${hashParamOf(t.index).key.text || `fragment parameter ${t.index + 1}`}`;
   return ROLE_LABEL[t.role];
 }
 
@@ -168,6 +197,8 @@ function describe(t) {
  */
 function renderBar() {
   const line = $('url-line');
+  const style = iconStyle();
+  line.dataset.style = style;
   line.replaceChildren();
 
   let sect = null;
@@ -185,9 +216,12 @@ function renderBar() {
       const punct = el('span', `r-${t.role}`, t.raw);
       // The scheme is drawn as punctuation, but a host switch can change it.
       if (t.role === 'scheme' && statusOf(t) !== 'unchanged') punct.classList.add('changed');
+      if (t.role === 'hashprefix' && statusOf(t) !== 'unchanged') punct.classList.add('changed');
       sect.append(punct);
       continue;
     }
+    // `hash` is the only non-punct token whose raw starts with `#`; its text
+    // drops the `#`, so the decoded view puts it back.
     const shown = t.role === 'hash' ? `#${t.text}` : t.text;
     const part = el('span', `pt r-${t.role}`, decodedView ? shown : t.raw);
     part.dataset.id = t.id;
@@ -197,22 +231,81 @@ function renderBar() {
     part.tabIndex = (activeId ? t.id === activeId : t === firstPart) ? 0 : -1;
     const editable = isEditable(t);
     part.classList.toggle('readonly', !editable);
+    const whatOpens = style === 'menu' ? `, double-click to copy, triple-click to edit` : '';
     part.setAttribute('aria-label', editable
-      ? `Edit ${describe(t)}: ${t.text}`
+      ? `${describe(t)}: ${t.text}${whatOpens}`
       : `${describe(t)}: ${t.text}, opens the ${SECTION_NAME[t.group]} section`);
     part.title = ROLE_LABEL[t.role];
     if (statusOf(t) !== 'unchanged') part.classList.add('changed');
     if (t.id === activeId) part.classList.add('on');
     sect.append(part);
+
+    // Per-part affordances: the hover style reveals copy/edit/delete icons on
+    // hover; the menu style places a single ⋯ button that opens a menu.
+    if (editable) sect.append(partIcons(t, style));
   }
 }
 
+/** The copy/edit/delete icons that follow an editable part in the bar. */
+function partIcons(t, style) {
+  const group = el('span', 'pt-ic');
+  const what = describe(t);
+  if (style === 'menu') {
+    const btn = el('button', 'pt-btn menu');
+    btn.type = 'button';
+    btn.dataset.ptAct = 'menu';
+    btn.dataset.id = t.id;
+    btn.setAttribute('aria-label', `Actions for ${what}`);
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.title = 'Actions';
+    btn.textContent = '⋯';
+    group.append(btn);
+    return group;
+  }
+  // Hover style.
+  const copyBtn = el('button', 'pt-btn');
+  copyBtn.type = 'button';
+  copyBtn.dataset.ptAct = 'copy';
+  copyBtn.dataset.id = t.id;
+  copyBtn.setAttribute('aria-label', `Copy ${what}`);
+  copyBtn.title = 'Copy';
+  copyBtn.textContent = '⎘';
+  group.append(copyBtn);
+  const editBtn = el('button', 'pt-btn');
+  editBtn.type = 'button';
+  editBtn.dataset.ptAct = 'edit';
+  editBtn.dataset.id = t.id;
+  editBtn.setAttribute('aria-label', `Edit ${what}`);
+  editBtn.title = 'Edit';
+  editBtn.textContent = '✎';
+  group.append(editBtn);
+  if (DELETABLE.has(t.role)) {
+    const delBtn = el('button', 'pt-btn danger');
+    delBtn.type = 'button';
+    delBtn.dataset.ptAct = 'del';
+    delBtn.dataset.id = t.id;
+    delBtn.setAttribute('aria-label', `Delete ${what}`);
+    delBtn.title = 'Delete';
+    delBtn.textContent = '✕';
+    group.append(delBtn);
+  }
+  return group;
+}
+
+/** Read the preferred icon style; falls back to hover if settings are stale. */
+function iconStyle() {
+  return settings.iconStyle === 'menu' ? 'menu' : 'hover';
+}
+
 function renderStrip() {
+  const hr = draft.work.hashRoute;
   const counts = {
     origin: tok.tokens.filter(t => t.group === 'origin' && !isPunct(t.role)).length,
     path: draft.work.segments.length,
     query: draft.work.entries.length,
-    hash: tok.tokens.filter(t => t.role === 'hash').length,
+    hash: hr
+      ? (hr.segments.length + hr.entries.length)
+      : tok.tokens.filter(t => t.role === 'hash').length,
   };
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const host = tok.tokens.find(t => t.role === 'host');
@@ -221,7 +314,9 @@ function renderStrip() {
     origin: host ? host.text : '',
     path: plural(counts.path, 'segment'),
     query: plural(counts.query, 'param'),
-    hash: hash ? hash.text : 'none',
+    hash: hr
+      ? `route · ${plural(hr.segments.length, 'segment')}${hr.entries.length ? `, ${plural(hr.entries.length, 'param')}` : ''}`
+      : (hash ? hash.text : 'none'),
   };
   for (const cell of document.querySelectorAll('.cell')) {
     const key = cell.dataset.section;
@@ -312,15 +407,16 @@ function simpleRow(t, n) {
   row.dataset.id = t.id;
   if (statusOf(t) !== 'unchanged') row.classList.add('changed');
   if (activeId === t.id) row.classList.add('on');
-  row.append(el('span', 'n', String(n)), field(t, `v${t.role === 'seg' ? ' seg' : ''}`));
+  const isSeg = t.role === 'seg' || t.role === 'hashseg';
+  row.append(el('span', 'n', String(n)), field(t, `v${isSeg ? ' seg' : ''}`));
   const b = badge(t);
   if (b) row.append(b);
-  row.append(rowActions(t, layersOf(t).length > 1, t.role === 'seg'));
+  row.append(rowActions(t, layersOf(t).length > 1, DELETABLE.has(t.role)));
   return [row, peelId === t.id ? peelBox(t) : null];
 }
 
-function paramRow(index, n) {
-  const { key, val } = paramOf(index);
+function paramRow(index, n, which = 'query') {
+  const { key, val } = which === 'hash' ? hashParamOf(index) : paramOf(index);
   const t = val || key;
   const row = el('div', 'drow');
   row.dataset.id = t.id;
@@ -387,27 +483,41 @@ function renderDrawer() {
   if (!openSection) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
 
+  const hr = draft.work.hashRoute;
   const rows = [];
   if (openSection === 'query') {
     draft.work.entries.forEach((_, i) => rows.push(...paramRow(i, i + 1)));
+  } else if (openSection === 'hash' && hr) {
+    // Fragment-as-route: show its segments and its entries, in that order.
+    let n = 0;
+    hr.segments.forEach((_, i) => {
+      const t = tok.tokens.find(x => x.role === 'hashseg' && x.index === i);
+      if (t) { n += 1; rows.push(...simpleRow(t, n)); }
+    });
+    hr.entries.forEach((_, i) => { n += 1; rows.push(...paramRow(i, n, 'hash')); });
   } else {
     tok.tokens.filter(t => t.group === openSection && !isPunct(t.role))
       .forEach((t, i) => rows.push(...simpleRow(t, i + 1)));
   }
+  const ghostKinds = openSection === 'path' ? ['segment']
+    : openSection === 'query' ? ['entry']
+      : openSection === 'hash' && hr ? ['hashSegment', 'hashEntry']
+        : [];
   const ghosts = draft.removed
-    .filter(r => r.kind === (openSection === 'path' ? 'segment' : openSection === 'query' ? 'entry' : ''))
+    .filter(r => ghostKinds.includes(r.kind))
     .map(ghostRow);
   const live = rows.filter(r => r && r.classList.contains('drow')).length;
 
   const head = el('div', 'drawer-head');
-  head.append(el('span', 't', SECTION_NAME[openSection]));
+  const headLabel = openSection === 'hash' && hr ? 'fragment route' : SECTION_NAME[openSection];
+  head.append(el('span', 't', headLabel));
   const sub = el('span', 'sub');
-  const unit = openSection === 'query' ? 'param' : 'part';
+  const unit = (openSection === 'query' || (openSection === 'hash' && hr)) ? 'row' : 'part';
   const others = openSection === 'origin' ? otherHosts() : [];
   sub.textContent = `${live} ${unit}${live === 1 ? '' : 's'}`
     + (ghosts.length ? ` · ${ghosts.length} removed` : '')
     + (others.length ? ` · in a group with ${others.join(', ')}` : '')
-    + (openSection === 'origin' || openSection === 'hash' ? '' : ' · click a part to type over it');
+    + (openSection === 'origin' ? '' : ' · click a part to type over it');
   head.append(sub);
   const copyRaw = el('button', 'btn btn-sm', '⎘ Copy section');
   copyRaw.type = 'button';
@@ -418,7 +528,7 @@ function renderDrawer() {
   copyPlain.dataset.sec = 'copy-plain';
   copyPlain.setAttribute('aria-label', `Copy the ${SECTION_NAME[openSection]} section decoded`);
   head.append(copyRaw, copyPlain);
-  if (openSection === 'query') {
+  if (openSection === 'query' || (openSection === 'hash' && hr)) {
     const copyJson = el('button', 'btn btn-sm', '{} Copy All');
     copyJson.type = 'button';
     copyJson.dataset.sec = 'copy-json';
@@ -427,7 +537,7 @@ function renderDrawer() {
     const clear = el('button', 'btn btn-sm btn-danger', 'Clear');
     clear.type = 'button';
     clear.dataset.sec = 'clear';
-    clear.setAttribute('aria-label', 'Clear all query parameters');
+    clear.setAttribute('aria-label', openSection === 'hash' ? 'Clear all fragment parameters' : 'Clear all query parameters');
     head.append(clear);
   }
   box.append(head);
@@ -491,9 +601,16 @@ function markActive() {
  */
 function commitEdit(t, text) {
   if (text === t.text) return true;
-  const result = t.role === 'seg' ? editSegment(draft, t.index, text)
+  const result =
+      t.role === 'seg' ? editSegment(draft, t.index, text)
     : t.role === 'key' ? editKey(draft, t.index, text)
-      : editValue(draft, t.index, text);
+    : t.role === 'val' ? editValue(draft, t.index, text)
+    : t.role === 'host' ? editHost(draft, text)
+    : t.role === 'hash' ? editHash(draft, text)
+    : t.role === 'hashseg' ? editHashSegment(draft, t.index, text)
+    : t.role === 'hashkey' ? editHashKey(draft, t.index, text)
+    : t.role === 'hashval' ? editHashValue(draft, t.index, text)
+    : { ok: false, error: `Cannot edit ${describe(t)}.` };
   if (!result.ok) showError(result.error);
   return result.ok;
 }
@@ -553,11 +670,19 @@ function editPart(id, where, { then, initial, cancel } = {}) {
  * in the drawer, so a keyboard user can keep going without re-aiming.
  */
 function deletePart(t, where = 'bar') {
+  if (!DELETABLE.has(t.role)) return;
   const r = rowOf(t);
   if (!r) return;
   const before = parts();
-  const at = before.indexOf(t.role === 'val' ? paramOf(t.index).key : t);
-  if (r.kind === 'segment') removeSegment(draft, t.index); else removeEntry(draft, t.index);
+  // For a value, aim at the row's key when deleting the whole entry.
+  const keyTok = t.role === 'val' ? paramOf(t.index).key
+    : t.role === 'hashval' ? hashParamOf(t.index).key
+      : t;
+  const at = before.indexOf(keyTok);
+  if (r.kind === 'segment') removeSegment(draft, t.index);
+  else if (r.kind === 'entry') removeEntry(draft, t.index);
+  else if (r.kind === 'hashSegment') removeHashSegment(draft, t.index);
+  else if (r.kind === 'hashEntry') removeHashEntry(draft, t.index);
   openSection = t.group;
   peelId = null;
   retokenize();
@@ -588,19 +713,33 @@ function copySection(mode) {
  * the drawer opens with an empty name armed for typing; committing the name
  * arms the value. Escaping, or leaving the name empty, takes the placeholder
  * back out, so nothing is staged.
+ *
+ * When the fragment section is open and the URL is hash-routed, the new row
+ * joins the fragment's query instead of the URL's query, so the + button
+ * follows the drawer the user is already in.
  */
 function addParamFlow() {
-  const result = addParam(draft, 'key', 'value');
+  const hr = draft.work.hashRoute;
+  const intoHash = openSection === 'hash' && hr;
+  const result = intoHash ? addHashParam(draft, 'key', 'value') : addParam(draft, 'key', 'value');
   if (!result.ok) { showError(result.error); return; }
-  const index = draft.work.entries.length - 1;
-  openSection = 'query';
+  const list = intoHash ? hr.entries : draft.work.entries;
+  const index = list.length - 1;
+  const keyRole = intoHash ? 'hashkey' : 'key';
+  const valRole = intoHash ? 'hashval' : 'val';
+  openSection = intoHash ? 'hash' : 'query';
   peelId = null;
-  activeId = `key-${index}`;
+  activeId = `${keyRole}-${index}`;
   render();
-  editPart(`key-${index}`, 'drawer', {
+  editPart(`${keyRole}-${index}`, 'drawer', {
     initial: '',
-    cancel: () => { discardAdded(draft, index); activeId = null; },
-    then: () => { activeId = `val-${index}`; render(); editPart(`val-${index}`, 'drawer'); },
+    cancel: () => {
+      // Pop the empty placeholder back off whichever list it landed in.
+      if (intoHash) hr.entries.pop();
+      else discardAdded(draft, index);
+      activeId = null;
+    },
+    then: () => { activeId = `${valRole}-${index}`; render(); editPart(`${valRole}-${index}`, 'drawer'); },
   });
 }
 
@@ -638,6 +777,66 @@ function setActive(id, { open = true } = {}) {
 
 // --- Interaction ---
 
+function flash(node) {
+  if (!node) return;
+  node.classList.remove('flash');
+  // Reflow so the animation restarts on a rapid re-copy.
+  void node.offsetWidth;
+  node.classList.add('flash');
+  setTimeout(() => node.classList.remove('flash'), 500);
+}
+
+function copyPart(t, mode = 'raw') {
+  if (!t) return;
+  const text = mode === 'decoded' ? plainOf(t) : t.raw;
+  copyToClipboard(text);
+  const node = $('url-line').querySelector(`.pt[data-id="${CSS.escape(t.id)}"]`);
+  flash(node);
+}
+
+let openMenu = null;
+function closeMenu() {
+  if (openMenu) { openMenu.remove(); openMenu = null; }
+}
+
+/** The ⋯ menu for a part: copy raw, copy decoded, edit, delete. */
+function openPartMenu(t, anchor) {
+  closeMenu();
+  const menu = el('div', 'pt-menu');
+  menu.setAttribute('role', 'menu');
+  const rect = anchor.getBoundingClientRect();
+  menu.style.left = `${Math.round(rect.left)}px`;
+  menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+
+  const item = (label, hint, run) => {
+    const b = el('button', 'pt-menu-item');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.append(el('span', 'lb', label));
+    if (hint) b.append(el('span', 'hi', hint));
+    b.addEventListener('click', e => { e.stopPropagation(); closeMenu(); run(); });
+    menu.append(b);
+    return b;
+  };
+
+  item('Copy', 'dbl-click', () => copyPart(t, 'raw'));
+  if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(t, 'decoded'));
+  if (isEditable(t)) item('Edit', 'tri-click', () => { activeId = t.id; openSection = t.group; render(); editPart(t.id, 'bar'); });
+  if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t, 'bar'));
+
+  document.body.append(menu);
+  openMenu = menu;
+  const first = menu.querySelector('button');
+  if (first) first.focus();
+}
+
+document.addEventListener('click', e => {
+  if (openMenu && !openMenu.contains(e.target) && !e.target.closest('[data-pt-act="menu"]')) closeMenu();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && openMenu) { closeMenu(); e.stopPropagation(); }
+});
+
 function bindBar() {
   const line = $('url-line');
 
@@ -647,6 +846,19 @@ function bindBar() {
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && line.contains(sel.anchorNode)) return;
 
+    // Per-part icon or menu button.
+    const btn = e.target.closest('[data-pt-act]');
+    if (btn) {
+      const t = tokenById(btn.dataset.id);
+      if (!t) return;
+      const act = btn.dataset.ptAct;
+      if (act === 'copy') copyPart(t, 'raw');
+      else if (act === 'edit') { activeId = t.id; openSection = t.group; render(); if (isEditable(t)) editPart(t.id, 'bar'); }
+      else if (act === 'del') deletePart(t, 'bar');
+      else if (act === 'menu') openPartMenu(t, btn);
+      return;
+    }
+
     const part = e.target.closest('.pt');
     if (part) {
       const t = tokenById(part.dataset.id);
@@ -654,8 +866,19 @@ function bindBar() {
       activeId = t.id;
       openSection = t.group;
       peelId = null;
+      const style = iconStyle();
+      // Menu mode: dbl-click copies, tri-click edits, single-click just focuses.
+      if (style === 'menu') {
+        if (e.detail >= 3 && isEditable(t)) { render(); editPart(t.id, 'bar'); return; }
+        if (e.detail === 2) { copyPart(t, 'raw'); return; }
+        markActive();
+        return;
+      }
+      // Hover mode: single-click copies raw. Edit via the ✎ icon or Enter.
+      // Non-editable parts (scheme stays punct; nothing else reaches here)
+      // fall back to focusing their section.
+      if (isEditable(t)) { copyPart(t, 'raw'); markActive(); return; }
       render();
-      if (isEditable(t)) editPart(t.id, 'bar');
       return;
     }
     const sect = e.target.closest('.sect');
@@ -699,6 +922,15 @@ function bindBar() {
       render();
       if (isEditable(t)) editPart(t.id, 'bar');
     }
+    else if (e.key === 'c' && (e.ctrlKey || e.metaKey) && !e.shiftKey && activeId) {
+      // Ctrl/Cmd+C on a focused part copies the raw part text if no selection.
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      const t = tokenById(activeId);
+      if (!t) return;
+      e.preventDefault();
+      copyPart(t, 'raw');
+    }
   });
 }
 
@@ -737,8 +969,14 @@ function bindDrawer() {
     const sec = e.target.closest('[data-sec]');
     if (sec) {
       if (sec.dataset.sec === 'clear') {
-        if (draft.work.entries.length === 0) { showError('No query parameters to clear.'); return; }
-        clearQuery(draft);
+        const hr = draft.work.hashRoute;
+        if (openSection === 'hash' && hr) {
+          if (hr.entries.length === 0) { showError('No fragment parameters to clear.'); return; }
+          clearHashQuery(draft);
+        } else {
+          if (draft.work.entries.length === 0) { showError('No query parameters to clear.'); return; }
+          clearQuery(draft);
+        }
         activeId = null;
         peelId = null;
         render();
@@ -888,10 +1126,24 @@ function loadCurrentTab() {
   });
 }
 
+/** The owner's chosen palette; falls back to the first theme if the file is missing. */
+function applyTheme(name) {
+  const theme = THEMES.includes(name) ? name : THEMES[0];
+  document.documentElement.setAttribute('data-theme', theme);
+  const link = $('theme-link');
+  if (link) link.href = `theme-${theme}.css`;
+}
+
+const THEMES = ['graphite', 'paper', 'midnight', 'catppuccin'];
+
 /** The settings are read first, so the first render already knows the groups. */
 function start() {
+  // A baseline theme is set before the fetch finishes, so there is no flash
+  // of the structural stylesheet's defaults.
+  applyTheme('graphite');
   loadSettings(chrome).then(loaded => {
     settings = loaded;
+    applyTheme(settings.theme);
     loadCurrentTab();
   });
 }

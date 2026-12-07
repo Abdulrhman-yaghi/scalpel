@@ -1,0 +1,23 @@
+/* Snatch URL - theme-graphite.css
+   Deep charcoal with a cool blue accent. Dialed back; the default. */
+
+:root[data-theme="graphite"] {
+  --base: #0b0c0e;
+  --mantle: #15171b;
+  --crust: #1c1f25;
+  --surface0: #262a31;
+  --surface1: #353a43;
+  --surface2: #6b7079;
+  --text: #ededef;
+  --muted: #a0a6ae;
+  --mauve: #7aa8e0;
+  --lavender: #a7c3ec;
+  --blue: #7aa8e0;
+  --green: #8fc99a;
+  --peach: #c9b48a;
+  --yellow: #d4c38a;
+  --red: #d48a8a;
+  --teal: #a0c3ec;
+  --pink: #c99ab4;
+  --staged: #d4c38a;
+}

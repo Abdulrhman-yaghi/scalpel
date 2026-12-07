@@ -16,9 +16,21 @@
 
 import { normalizeHost, isHostOf } from './url-model.js';
 
-/** @typedef {{groups: string[][]}} Settings */
+/** @typedef {{groups: string[][], theme: ThemeName, iconStyle: IconStyle}} Settings */
+/** @typedef {'graphite'|'paper'|'midnight'|'catppuccin'} ThemeName */
+/** @typedef {'hover'|'menu'} IconStyle */
 
-export const DEFAULT_SETTINGS = Object.freeze({ groups: [] });
+/** The palettes the popup ships; adding one is one CSS file + one line here. */
+export const THEMES = Object.freeze(['graphite', 'paper', 'midnight', 'catppuccin']);
+
+/** The ways copy and edit are reached in the bar. */
+export const ICON_STYLES = Object.freeze(['hover', 'menu']);
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  groups: [],
+  theme: 'graphite',
+  iconStyle: 'hover',
+});
 
 /** Where the settings sit in a storage area. */
 export const STORAGE_KEY = 'settings';
@@ -57,7 +69,8 @@ export function formatGroups(groups) {
 
 /**
  * Whatever came out of storage, made into a Settings value the code can
- * trust: anything that is not a list of lists of valid hosts is dropped.
+ * trust: anything that is not a list of lists of valid hosts is dropped,
+ * and the appearance preferences fall back to the defaults when unknown.
  * @returns {Settings}
  */
 export function normalizeSettings(raw) {
@@ -73,7 +86,9 @@ export function normalizeSettings(raw) {
     }
     if (hosts.length >= 2) groups.push(hosts);
   }
-  return { groups };
+  const theme = raw && THEMES.includes(raw.theme) ? raw.theme : DEFAULT_SETTINGS.theme;
+  const iconStyle = raw && ICON_STYLES.includes(raw.iconStyle) ? raw.iconStyle : DEFAULT_SETTINGS.iconStyle;
+  return { groups, theme, iconStyle };
 }
 
 // --- Lookups ---

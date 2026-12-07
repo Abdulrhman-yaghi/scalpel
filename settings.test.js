@@ -28,6 +28,15 @@ const GROUPS = [
 
 const at = url => parseUrl(url);
 
+// The settings shape now carries appearance as well as the groups; the storage
+// tests only care about the groups, so this helper keeps them concise.
+const withAppearance = (groups, extra = {}) => ({
+  groups,
+  theme: 'graphite',
+  iconStyle: 'hover',
+  ...extra,
+});
+
 // --- The text form ---
 
 test('parseGroups reads one group per line, hosts split by commas', () => {
@@ -82,17 +91,29 @@ test('formatGroups and parseGroups round trip', () => {
 // --- Stored values ---
 
 test('normalizeSettings keeps only lists of at least two valid hosts', () => {
-  assert.deepEqual(normalizeSettings(null), { groups: [] });
-  assert.deepEqual(normalizeSettings({}), { groups: [] });
-  assert.deepEqual(normalizeSettings({ groups: 'nope' }), { groups: [] });
-  assert.deepEqual(normalizeSettings({ groups: [['a.com'], ['b.com', 42, 'not a host', 'C.com'], 'x'] }), {
-    groups: [['b.com', 'c.com']],
-  });
-  assert.deepEqual(normalizeSettings({ groups: GROUPS }), { groups: GROUPS });
+  assert.deepEqual(normalizeSettings(null), withAppearance([]));
+  assert.deepEqual(normalizeSettings({}), withAppearance([]));
+  assert.deepEqual(normalizeSettings({ groups: 'nope' }), withAppearance([]));
+  assert.deepEqual(
+    normalizeSettings({ groups: [['a.com'], ['b.com', 42, 'not a host', 'C.com'], 'x'] }),
+    withAppearance([['b.com', 'c.com']]),
+  );
+  assert.deepEqual(normalizeSettings({ groups: GROUPS }), withAppearance(GROUPS));
 });
 
-test('the defaults have no groups and are frozen', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { groups: [] });
+test('normalizeSettings keeps a valid theme and icon style, and falls back on bad ones', () => {
+  assert.deepEqual(
+    normalizeSettings({ groups: [], theme: 'midnight', iconStyle: 'menu' }),
+    { groups: [], theme: 'midnight', iconStyle: 'menu' },
+  );
+  assert.deepEqual(
+    normalizeSettings({ groups: [], theme: 'nope', iconStyle: 'nope' }),
+    withAppearance([]),
+  );
+});
+
+test('the defaults have no groups, a theme, an icon style, and are frozen', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { groups: [], theme: 'graphite', iconStyle: 'hover' });
   assert.ok(Object.isFrozen(DEFAULT_SETTINGS));
 });
 
@@ -155,28 +176,28 @@ function fakeChrome({ sync = true, syncFails = false, local = true } = {}) {
 
 test('settings round trip through sync', async () => {
   const { chrome, stores } = fakeChrome();
-  assert.equal(await saveSettings(chrome, { groups: GROUPS }), 'sync');
-  assert.deepEqual(stores.sync[STORAGE_KEY], { groups: GROUPS });
+  assert.equal(await saveSettings(chrome, withAppearance(GROUPS)), 'sync');
+  assert.deepEqual(stores.sync[STORAGE_KEY], withAppearance(GROUPS));
   assert.deepEqual(stores.local, {});
-  assert.deepEqual(await loadSettings(chrome), { groups: GROUPS });
+  assert.deepEqual(await loadSettings(chrome), withAppearance(GROUPS));
 });
 
 test('local is used when sync is missing', async () => {
   const { chrome, stores } = fakeChrome({ sync: false });
-  assert.equal(await saveSettings(chrome, { groups: GROUPS }), 'local');
-  assert.deepEqual(stores.local[STORAGE_KEY], { groups: GROUPS });
-  assert.deepEqual(await loadSettings(chrome), { groups: GROUPS });
+  assert.equal(await saveSettings(chrome, withAppearance(GROUPS)), 'local');
+  assert.deepEqual(stores.local[STORAGE_KEY], withAppearance(GROUPS));
+  assert.deepEqual(await loadSettings(chrome), withAppearance(GROUPS));
 });
 
 test('local is used when sync errors', async () => {
   const { chrome, stores } = fakeChrome({ syncFails: true });
-  assert.equal(await saveSettings(chrome, { groups: GROUPS }), 'local');
+  assert.equal(await saveSettings(chrome, withAppearance(GROUPS)), 'local');
   assert.deepEqual(stores.sync, {});
-  assert.deepEqual(await loadSettings(chrome), { groups: GROUPS });
+  assert.deepEqual(await loadSettings(chrome), withAppearance(GROUPS));
 });
 
 test('settings saved to local after sync refuses the write are the ones loaded', async () => {
-  const stores = { sync: { [STORAGE_KEY]: { groups: [['old.com', 'older.com']] } }, local: {} };
+  const stores = { sync: { [STORAGE_KEY]: withAppearance([['old.com', 'older.com']]) }, local: {} };
   const chrome = { runtime: {}, storage: {} };
   const area = store => ({
     get(key, cb) { cb(key in store ? { [key]: store[key] } : {}); },
@@ -188,27 +209,34 @@ test('settings saved to local after sync refuses the write are the ones loaded',
     set(_items, cb) { chrome.runtime.lastError = { message: 'QUOTA_BYTES_PER_ITEM quota exceeded' }; cb(); chrome.runtime.lastError = undefined; },
   };
   chrome.storage.local = area(stores.local);
-  assert.equal(await saveSettings(chrome, { groups: GROUPS }), 'local');
+  assert.equal(await saveSettings(chrome, withAppearance(GROUPS)), 'local');
   assert.deepEqual(stores.sync, {});
-  assert.deepEqual(await loadSettings(chrome), { groups: GROUPS });
+  assert.deepEqual(await loadSettings(chrome), withAppearance(GROUPS));
 });
 
 test('local is read when sync answers with nothing', async () => {
   const { chrome, stores } = fakeChrome();
-  stores.local[STORAGE_KEY] = { groups: GROUPS };
-  assert.deepEqual(await loadSettings(chrome), { groups: GROUPS });
+  stores.local[STORAGE_KEY] = withAppearance(GROUPS);
+  assert.deepEqual(await loadSettings(chrome), withAppearance(GROUPS));
 });
 
 test('loading with nothing stored, or no storage at all, gives the defaults', async () => {
-  assert.deepEqual(await loadSettings(fakeChrome().chrome), { groups: [] });
-  assert.deepEqual(await loadSettings({ runtime: {} }), { groups: [] });
-  assert.deepEqual(await loadSettings(undefined), { groups: [] });
+  assert.deepEqual(await loadSettings(fakeChrome().chrome), withAppearance([]));
+  assert.deepEqual(await loadSettings({ runtime: {} }), withAppearance([]));
+  assert.deepEqual(await loadSettings(undefined), withAppearance([]));
 });
 
 test('saving cleans what it is given', async () => {
   const { chrome, stores } = fakeChrome();
   await saveSettings(chrome, { groups: [['A.com', 'b.com'], ['lonely.com']], extra: true });
-  assert.deepEqual(stores.sync[STORAGE_KEY], { groups: [['a.com', 'b.com']] });
+  assert.deepEqual(stores.sync[STORAGE_KEY], withAppearance([['a.com', 'b.com']]));
+});
+
+test('saving keeps the theme and icon style the owner picked', async () => {
+  const { chrome, stores } = fakeChrome();
+  await saveSettings(chrome, { groups: GROUPS, theme: 'paper', iconStyle: 'menu' });
+  assert.deepEqual(stores.sync[STORAGE_KEY], { groups: GROUPS, theme: 'paper', iconStyle: 'menu' });
+  assert.deepEqual(await loadSettings(chrome), { groups: GROUPS, theme: 'paper', iconStyle: 'menu' });
 });
 
 test('saving with no storage rejects', async () => {

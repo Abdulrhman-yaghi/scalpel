@@ -4,10 +4,14 @@
 // type and saved on demand. The grammar and the storage are settings.js's;
 // this file only moves text between the textarea and the settings.
 
-import { parseGroups, formatGroups, loadSettings, saveSettings } from './settings.js';
+import { parseGroups, formatGroups, loadSettings, saveSettings, DEFAULT_SETTINGS, THEMES, ICON_STYLES } from './settings.js';
 
 const $ = id => document.getElementById(id);
 
+// Last known-good appearance values, kept so a save after tweaking the groups
+// does not drop whatever the theme/style was.
+let currentTheme = DEFAULT_SETTINGS.theme;
+let currentStyle = DEFAULT_SETTINGS.iconStyle;
 let saved = '';   // the text as last loaded or saved, to say when there is something to save
 
 function plural(n, word) {
@@ -38,17 +42,29 @@ function check() {
   return { groups, errors };
 }
 
+/** Apply the theme to this options page too, so the picker previews it live. */
+function applyTheme(name) {
+  const theme = THEMES.includes(name) ? name : THEMES[0];
+  document.documentElement.setAttribute('data-theme', theme);
+  const link = $('theme-link');
+  if (link) link.href = `theme-${theme}.css`;
+}
+
 async function save() {
   const { groups, errors } = check();
   if (errors.length > 0) return;
   const summary = $('summary');
+  const theme = THEMES.includes($('theme').value) ? $('theme').value : DEFAULT_SETTINGS.theme;
+  const iconStyle = ICON_STYLES.includes($('iconStyle').value) ? $('iconStyle').value : DEFAULT_SETTINGS.iconStyle;
   try {
-    const area = await saveSettings(chrome, { groups });
+    const area = await saveSettings(chrome, { groups, theme, iconStyle });
     saved = formatGroups(groups);
+    currentTheme = theme;
+    currentStyle = iconStyle;
     $('groups').value = saved;
     check();
     summary.className = 'summary saved';
-    summary.textContent = `Saved: ${plural(groups.length, 'group')}.`;
+    summary.textContent = `Saved: ${plural(groups.length, 'group')}, theme ${theme}, ${iconStyle} actions.`;
     showWhere(area);
   } catch (e) {
     summary.className = 'summary failed';
@@ -64,8 +80,13 @@ function showWhere(area) {
 
 async function load() {
   const settings = await loadSettings(chrome);
+  currentTheme = settings.theme;
+  currentStyle = settings.iconStyle;
   saved = formatGroups(settings.groups);
   $('groups').value = saved;
+  $('theme').value = settings.theme;
+  $('iconStyle').value = settings.iconStyle;
+  applyTheme(settings.theme);
   check();
   // Which area holds them is only known from a write; say the likely one.
   showWhere(chrome.storage && chrome.storage.sync ? 'sync' : 'local');
@@ -73,5 +94,10 @@ async function load() {
 
 $('groups').addEventListener('input', check);
 $('save-btn').addEventListener('click', save);
+$('theme').addEventListener('change', e => {
+  applyTheme(e.target.value);
+  check();
+});
+$('iconStyle').addEventListener('change', check);
 
 load();
