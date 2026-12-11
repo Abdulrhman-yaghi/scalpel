@@ -1,12 +1,12 @@
 // Snatch URL - value-inspect.js
 //
 // What a value really is, peeled one layer at a time: percent-encoding, then
-// base64, then JSON, plus a JWT and a nested URL recognised on the way. This
-// is what makes an encoded value or a nested URL readable instead of a wall of
-// `%3A%2F%2F`.
+// base64, then JSON, plus a JWT and a nested URL recognised on the way. The
+// popup asks for `plainText(raw, decode)` to get the most human form of a
+// value for "Copy decoded".
 //
-// It is read-only. Committing an edit re-encodes only the percent layer (see
-// url-model.js); re-packing an edited JSON body into base64 is not built.
+// Read-only: an edit re-encodes just the percent layer (see url-model.js);
+// re-packing an edited JSON body back into base64 is not built.
 
 import { decodeQueryPart } from './url-model.js';
 
@@ -40,79 +40,37 @@ function tryJson(s) {
 const NESTED_URL = /^https?:\/\/\S+$/i;
 
 /**
- * @typedef {Object} Layer
- * @property {'raw'|'percent'|'jwt'|'base64'|'json'} kind
- * @property {string} label   one or two words for the UI
- * @property {string} text    the value after this many decoding steps
- * @property {boolean} isUrl  this layer is itself a URL
- */
-
-/**
- * Peel a raw query value (or path segment) into layers. The first layer is
- * the value as written; each later one is what one more decoding step gives;
- * the last is the most human form of the value.
+ * The most human form of a value: percent-decoded, then (if it looks like
+ * one) read as a nested URL, a JWT's header + payload, base64, or JSON.
+ * Decoding never throws; a layer that does not apply is skipped.
  *
- * The percent layer decodes the way the part's own section does: a query part
- * reads `+` as a space, a path segment or fragment keeps it a plus - pass
+ * The percent step decodes the way the part's own section does: a query part
+ * reads `+` as a space, a path segment or fragment keeps it a plus. Pass
  * `safeDecode` for those.
  *
  * @param {string} raw
  * @param {(raw: string) => string} [decode]
- * @returns {Layer[]} always at least one layer
+ * @returns {string}
  */
-export function peel(raw, decode = decodeQueryPart) {
-  const layers = [{ kind: 'raw', label: 'as written', text: raw, isUrl: false }];
-  let current = raw;
+export function plainText(raw, decode = decodeQueryPart) {
+  let current = decode(raw);
 
-  const decoded = decode(current);
-  if (decoded !== current) {
-    current = decoded;
-    layers.push({ kind: 'percent', label: 'percent-decoded', text: current, isUrl: false });
-  }
-
-  if (NESTED_URL.test(current.trim())) {
-    layers[layers.length - 1].isUrl = true;
-    return layers;
-  }
+  if (NESTED_URL.test(current.trim())) return current;
 
   const jwtParts = current.split('.');
   if (jwtParts.length === 3) {
     const head = tryBase64(jwtParts[0]);
     const body = tryBase64(jwtParts[1]);
     if (head && body && tryJson(head) && tryJson(body)) {
-      const pretty = [tryJson(head), tryJson(body)].join('\n---\n');
-      layers.push({ kind: 'jwt', label: 'JWT header + payload', text: pretty, isUrl: false });
-      return layers;
+      return [tryJson(head), tryJson(body)].join('\n---\n');
     }
   }
 
   const b64 = tryBase64(current);
-  if (b64) {
-    current = b64;
-    layers.push({ kind: 'base64', label: 'base64-decoded', text: current, isUrl: false });
-  }
+  if (b64) current = b64;
 
   const json = tryJson(current);
-  if (json) layers.push({ kind: 'json', label: 'JSON', text: json, isUrl: false });
+  if (json) current = json;
 
-  return layers;
-}
-
-/** The most human form of a value: the last layer's text. */
-export function plainText(raw, decode) {
-  return peel(raw, decode).at(-1).text;
-}
-
-/**
- * A one-word badge for a value that is hiding something, or null for a plain
- * value. A nested URL earns its badge whether or not it was percent-encoded.
- *
- * @returns {'encoded'|'url'|'base64'|'json'|'jwt'|null}
- */
-export function badgeFor(raw, decode) {
-  const layers = peel(raw, decode);
-  const last = layers[layers.length - 1];
-  if (last.isUrl) return 'url';
-  if (layers.length === 1) return null;
-  return { percent: 'encoded', base64: 'base64', json: 'json', jwt: 'jwt' }[last.kind] || null;
+  return current;
 }

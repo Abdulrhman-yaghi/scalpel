@@ -14,7 +14,8 @@
       <button id="open-settings" class="head-btn" type="button" aria-label="Open settings" title="Settings">⚙</button>
     </header>
     <div id="notice" class="notice hidden" role="note"></div>
-    <div id="url-line" role="group" aria-label="URL of this tab"></div>
+    <div id="url-line-help" class="sr-only">Tab onto a part, arrows to move between parts, Enter to edit, Backspace to delete, Escape to cancel.</div>
+    <div id="url-line" role="group" aria-label="URL of this tab" aria-describedby="url-line-help"></div>
     <div id="toast" class="toast hidden" role="status"></div>
   </div>
   <script type="module" src="popup.js"></script>

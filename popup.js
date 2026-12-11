@@ -267,8 +267,8 @@ function showTrayFor(t, anchor, opts = {}) {
     b.addEventListener('click', e => { e.stopPropagation(); hideTray(); run(); });
     tray.append(b);
   };
-  const item = (label, hint, run) => {
-    const b = el('button', 'pt-menu-item');
+  const item = (label, hint, run, extra) => {
+    const b = el('button', `pt-menu-item${extra ? ' ' + extra : ''}`);
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.append(el('span', 'lb', label));
@@ -283,7 +283,7 @@ function showTrayFor(t, anchor, opts = {}) {
     item('Copy', '', () => copyPart(t, 'raw'));
     if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(t, 'decoded'));
     if (isEditable(t)) item('Edit', 'dbl-click', () => { activeId = t.id; render(); editPart(t.id); });
-    if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t));
+    if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t), 'danger');
   } else {
     btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
     if (isEditable(t)) btn('✎', `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id); });
@@ -359,7 +359,7 @@ function editPart(id) {
 
   const input = el('input', 'type-over');
   input.type = 'text';
-  input.value = t.text;
+  input.value = t.role === 'hash' ? `#${t.text}` : t.text;
   input.size = Math.max(4, Math.min(80, input.value.length + 1));
   input.setAttribute('aria-label', `Edit ${describe(t)}`);
   input.dataset.fk = host.dataset.fk;
@@ -370,18 +370,26 @@ function editPart(id) {
   let done = false;
   const finish = (go) => {
     if (done) return;
+    if (!go) {
+      done = true;
+      editing = null;
+      render();
+      return;
+    }
+    const result = commitEdit(t, input.value);
+    if (!result.ok) {
+      // The error toast has fired; keep the input open and re-select the
+      // text so the user can fix the one bad character without retyping.
+      input.select();
+      return;
+    }
     done = true;
     editing = null;
-    if (!go) { render(); return; }
-    const result = commitEdit(t, input.value);
-    if (!result.ok) { render(); return; }
     if (!result.changed) { render(); return; }
     navigate(buildUrl(model));
   };
   editing = { finish };
 
-  // A blur without Enter does not navigate; leaving the input alone shouldn't
-  // send the user somewhere they didn't ask to go.
   input.addEventListener('blur', () => finish(false));
   input.addEventListener('input', () => {
     input.size = Math.max(4, Math.min(80, input.value.length + 1));
@@ -435,7 +443,7 @@ function bindBar() {
       singleClickTimer = null;
       copyPart(t, 'raw');
       markActive();
-    }, 220);
+    }, 180);
   });
 
   line.addEventListener('dblclick', e => {
