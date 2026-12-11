@@ -1,22 +1,13 @@
 // Snatch URL - settings.js
 //
-// The owner's settings: host groups. A group is a list of hosts that stand
-// in for each other - `example.com`, `example-demo.com`,
-// `http://localhost:3000` - so that when the tab is on one of them the popup
-// can offer the others. A host may carry a scheme; switching to it then
-// switches the scheme too.
-//
-// The first half is pure: the options page's text form of the groups, and
-// the lookups the popup makes. The second half is storage: settings live in
-// `chrome.storage.sync` so they follow the browser profile, and fall back to
-// `chrome.storage.local` where sync is not available (Firefox without an
-// add-on id, or a browser that refuses sync). The `chrome` object is passed
-// in rather than read from the global, so the tests and the demo can hand
-// over a fake one.
+// Appearance preferences: which palette the popup wears and how the per-part
+// actions are reached. Settings live in `chrome.storage.sync` so they follow
+// the browser profile, and fall back to `chrome.storage.local` where sync is
+// not available (Firefox without an add-on id, or a browser that refuses
+// sync). The `chrome` object is passed in rather than read from the global,
+// so the tests and the demo can hand over a fake one.
 
-import { normalizeHost, isHostOf } from './url-model.js';
-
-/** @typedef {{groups: string[][], theme: ThemeName, iconStyle: IconStyle}} Settings */
+/** @typedef {{theme: ThemeName, iconStyle: IconStyle}} Settings */
 /** @typedef {'graphite'|'paper'|'midnight'|'catppuccin'} ThemeName */
 /** @typedef {'hover'|'menu'} IconStyle */
 
@@ -27,7 +18,6 @@ export const THEMES = Object.freeze(['graphite', 'paper', 'midnight', 'catppucci
 export const ICON_STYLES = Object.freeze(['hover', 'menu']);
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  groups: [],
   theme: 'graphite',
   iconStyle: 'hover',
 });
@@ -35,87 +25,16 @@ export const DEFAULT_SETTINGS = Object.freeze({
 /** Where the settings sit in a storage area. */
 export const STORAGE_KEY = 'settings';
 
-// --- The text form ---
-//
-// One group per line, hosts separated by commas. That is the whole grammar,
-// so the options page is one textarea.
-
-/**
- * @param {string} text
- * @returns {{groups: string[][], errors: {line: number, text: string, error: string}[]}}
- */
-export function parseGroups(text) {
-  const groups = [];
-  const errors = [];
-  String(text ?? '').split(/\r?\n/).forEach((line, i) => {
-    const words = line.split(',').map(w => w.trim()).filter(Boolean);
-    if (words.length === 0) return;
-    const hosts = [];
-    for (const word of words) {
-      const checked = normalizeHost(word);
-      if (!checked.ok) { errors.push({ line: i + 1, text: word, error: checked.error }); continue; }
-      if (!hosts.includes(checked.text)) hosts.push(checked.text);
-    }
-    if (hosts.length === 1) errors.push({ line: i + 1, text: hosts[0], error: 'A group needs at least two hosts.' });
-    if (hosts.length >= 2) groups.push(hosts);
-  });
-  return { groups, errors };
-}
-
-/** The inverse of parseGroups, for filling the options page. */
-export function formatGroups(groups) {
-  return groups.map(hosts => hosts.join(', ')).join('\n');
-}
-
 /**
  * Whatever came out of storage, made into a Settings value the code can
- * trust: anything that is not a list of lists of valid hosts is dropped,
- * and the appearance preferences fall back to the defaults when unknown.
+ * trust: unknown theme or icon style falls back to the default. Extra keys
+ * (such as a legacy `groups` field from an older build) are dropped.
  * @returns {Settings}
  */
 export function normalizeSettings(raw) {
-  const groups = [];
-  const list = raw && Array.isArray(raw.groups) ? raw.groups : [];
-  for (const entry of list) {
-    if (!Array.isArray(entry)) continue;
-    const hosts = [];
-    for (const item of entry) {
-      if (typeof item !== 'string') continue;
-      const checked = normalizeHost(item);
-      if (checked.ok && !hosts.includes(checked.text)) hosts.push(checked.text);
-    }
-    if (hosts.length >= 2) groups.push(hosts);
-  }
   const theme = raw && THEMES.includes(raw.theme) ? raw.theme : DEFAULT_SETTINGS.theme;
   const iconStyle = raw && ICON_STYLES.includes(raw.iconStyle) ? raw.iconStyle : DEFAULT_SETTINGS.iconStyle;
-  return { groups, theme, iconStyle };
-}
-
-// --- Lookups ---
-
-/**
- * The first group the model's host belongs to, or null. Hosts compare the
- * way the address bar shows them, under the URL's scheme: `example.com:8443`
- * and `example.com` are different, `example.com:443` on https is not, and a
- * host written with a scheme matches only that scheme.
- * @param {string[][]} groups
- * @param {import('./url-model.js').UrlModel} model
- * @returns {string[]|null}
- */
-export function groupOf(groups, model) {
-  return groups.find(hosts => hosts.some(h => isHostOf(model, h))) ?? null;
-}
-
-/**
- * The hosts the model's host can be switched to: the rest of its group, in
- * the group's order. Empty when the host is in no group.
- * @param {string[][]} groups
- * @param {import('./url-model.js').UrlModel} model
- * @returns {string[]}
- */
-export function alternatives(groups, model) {
-  const group = groupOf(groups, model);
-  return group ? group.filter(h => !isHostOf(model, h)) : [];
+  return { theme, iconStyle };
 }
 
 // --- Storage ---
