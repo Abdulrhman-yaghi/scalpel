@@ -1,40 +1,51 @@
 // Snatch URL - settings.js
 //
-// Appearance preferences: which palette the popup wears and how the per-part
-// actions are reached. Settings live in `chrome.storage.sync` so they follow
-// the browser profile, and fall back to `chrome.storage.local` where sync is
+// Appearance preferences: which palette the popup wears, how the per-part
+// actions are reached, and an optional custom-CSS block that applies after
+// the theme. Settings live in `chrome.storage.sync` so they follow the
+// browser profile, and fall back to `chrome.storage.local` where sync is
 // not available (Firefox without an add-on id, or a browser that refuses
 // sync). The `chrome` object is passed in rather than read from the global,
-// so the tests and the demo can hand over a fake one.
+// so the tests and the demo can hand in a fake one.
 
-/** @typedef {{theme: ThemeName, iconStyle: IconStyle}} Settings */
-/** @typedef {'graphite'|'paper'|'midnight'|'catppuccin'} ThemeName */
+import { themeIds } from './themes.js';
+
+/** @typedef {{theme: string, iconStyle: IconStyle, customCss: string}} Settings */
 /** @typedef {'hover'|'menu'} IconStyle */
 
-/** The palettes the popup ships; adding one is one CSS file + one line here. */
-export const THEMES = Object.freeze(['graphite', 'paper', 'midnight', 'catppuccin']);
-
-/** The ways copy and edit are reached in the bar. */
+/** The ways copy and edit are reached in the bar. Menu is the default:
+ *  longer labels + keyboard hints read better than four small icons. */
 export const ICON_STYLES = Object.freeze(['hover', 'menu']);
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'graphite',
-  iconStyle: 'hover',
+  iconStyle: 'menu',
+  customCss: '',
 });
+
+/** Hard cap on the custom-CSS blob, to keep writes under sync's per-item
+ *  limit (8 KB). Enough for a theme tweak and a few rule overrides. */
+export const CUSTOM_CSS_MAX = 6000;
 
 /** Where the settings sit in a storage area. */
 export const STORAGE_KEY = 'settings';
 
 /**
  * Whatever came out of storage, made into a Settings value the code can
- * trust: unknown theme or icon style falls back to the default. Extra keys
+ * trust: unknown theme or icon style falls back to the default, oversized
+ * custom CSS is truncated, non-string custom CSS is dropped. Extra keys
  * (such as a legacy `groups` field from an older build) are dropped.
  * @returns {Settings}
  */
 export function normalizeSettings(raw) {
-  const theme = raw && THEMES.includes(raw.theme) ? raw.theme : DEFAULT_SETTINGS.theme;
-  const iconStyle = raw && ICON_STYLES.includes(raw.iconStyle) ? raw.iconStyle : DEFAULT_SETTINGS.iconStyle;
-  return { theme, iconStyle };
+  const ids = themeIds();
+  const theme = raw && ids.includes(raw.theme) ? raw.theme : DEFAULT_SETTINGS.theme;
+  const iconStyle = raw && ICON_STYLES.includes(raw.iconStyle)
+    ? raw.iconStyle
+    : DEFAULT_SETTINGS.iconStyle;
+  let customCss = raw && typeof raw.customCss === 'string' ? raw.customCss : '';
+  if (customCss.length > CUSTOM_CSS_MAX) customCss = customCss.slice(0, CUSTOM_CSS_MAX);
+  return { theme, iconStyle, customCss };
 }
 
 // --- Storage ---
@@ -116,4 +127,20 @@ export async function saveSettings(chrome, settings) {
     }
   }
   throw lastError;
+}
+
+/**
+ * Subscribe to storage-side changes to the settings, from any surface (the
+ * options page writing while the popup is open, or sync pushing an update
+ * from another device). The listener fires with the new settings.
+ */
+export function onSettingsChanged(chrome, listener) {
+  if (!chrome || !chrome.storage || !chrome.storage.onChanged) return () => {};
+  const handler = (changes, _area) => {
+    if (!(STORAGE_KEY in changes)) return;
+    const next = changes[STORAGE_KEY].newValue;
+    listener(normalizeSettings(next));
+  };
+  chrome.storage.onChanged.addListener(handler);
+  return () => chrome.storage.onChanged.removeListener(handler);
 }

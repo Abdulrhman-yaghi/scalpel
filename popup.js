@@ -25,7 +25,8 @@ import {
   decodeQueryPart,
 } from './url-model.js';
 import { plainText } from './value-inspect.js';
-import { DEFAULT_SETTINGS, loadSettings, THEMES } from './settings.js';
+import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged } from './settings.js';
+import { themeCss, themeIds } from './themes.js';
 import { parseDateValue } from './date-detect.js';
 import { decideEditOutcome } from './edit-flow.js';
 
@@ -218,21 +219,41 @@ function renderParams() {
   if (restricted) return;
 
   const sections = [];
+  if (model.segments.length > 0) {
+    sections.push({ label: 'Path', kind: 'path', role: 'seg' });
+  }
   if (model.entries.length > 0) {
-    sections.push({ label: 'Query parameters', keyRole: 'key', valRole: 'val' });
+    sections.push({ label: 'Query parameters', kind: 'kv', keyRole: 'key', valRole: 'val' });
+  }
+  if (model.hashRoute && model.hashRoute.segments.length > 0) {
+    sections.push({ label: 'Fragment path', kind: 'path', role: 'hashseg' });
   }
   if (model.hashRoute && model.hashRoute.entries.length > 0) {
-    sections.push({ label: 'Fragment parameters', keyRole: 'hashkey', valRole: 'hashval' });
+    sections.push({ label: 'Fragment parameters', kind: 'kv', keyRole: 'hashkey', valRole: 'hashval' });
   }
   const needLabels = sections.length > 1;
   for (const sec of sections) {
     if (needLabels) panel.append(el('div', 'params-label', sec.label));
-    const keys = tok.tokens.filter(t => t.role === sec.keyRole);
-    for (const k of keys) {
-      const v = tok.tokens.find(t => t.role === sec.valRole && t.index === k.index);
-      panel.append(makeParamRow(k, v));
+    if (sec.kind === 'path') {
+      for (const s of tok.tokens.filter(t => t.role === sec.role)) {
+        panel.append(makePathRow(s));
+      }
+    } else {
+      const keys = tok.tokens.filter(t => t.role === sec.keyRole);
+      for (const k of keys) {
+        const v = tok.tokens.find(t => t.role === sec.valRole && t.index === k.index);
+        panel.append(makeParamRow(k, v));
+      }
     }
   }
+}
+
+function makePathRow(s) {
+  const row = el('div', 'prow prow-path');
+  row.setAttribute('role', 'listitem');
+  row.append(el('span', 'prow-sep', '/'));
+  row.append(makeRowPart(s));
+  return row;
 }
 
 function makeParamRow(k, v) {
@@ -687,11 +708,28 @@ function loadCurrentTab() {
   });
 }
 
-function applyTheme(name) {
-  const theme = THEMES.includes(name) ? name : THEMES[0];
-  document.documentElement.setAttribute('data-theme', theme);
-  const link = $('theme-link');
-  if (link) link.href = `theme-${theme}.css`;
+/**
+ * Inject the theme stylesheet (once) plus the user's custom CSS (as text, so
+ * live updates do not reload stylesheets). The data-theme attribute on
+ * <html> picks which of the stylesheet's palettes applies.
+ */
+function applyLook(next) {
+  let themeStyle = $('theme-styles');
+  if (!themeStyle) {
+    themeStyle = document.createElement('style');
+    themeStyle.id = 'theme-styles';
+    themeStyle.textContent = themeCss();
+    document.head.prepend(themeStyle);
+  }
+  const theme = themeIds().includes(next.theme) ? next.theme : DEFAULT_SETTINGS.theme;
+  document.documentElement.dataset.theme = theme;
+  let customStyle = $('custom-css');
+  if (!customStyle) {
+    customStyle = document.createElement('style');
+    customStyle.id = 'custom-css';
+    document.head.append(customStyle);
+  }
+  customStyle.textContent = next.customCss || '';
 }
 
 function openOptions() {
@@ -702,13 +740,19 @@ function openOptions() {
 }
 
 function start() {
-  applyTheme('graphite');
+  applyLook(DEFAULT_SETTINGS);
   const settingsBtn = $('open-settings');
   if (settingsBtn) settingsBtn.addEventListener('click', openOptions);
   loadSettings(chrome).then(loaded => {
     settings = loaded;
-    applyTheme(settings.theme);
+    applyLook(settings);
     loadCurrentTab();
+  });
+  // A write from the options page while the popup is open: pick it up.
+  onSettingsChanged(chrome, next => {
+    settings = next;
+    applyLook(settings);
+    if (tok.tokens.length) render();
   });
 }
 

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_SETTINGS,
   STORAGE_KEY,
+  CUSTOM_CSS_MAX,
   normalizeSettings,
   loadSettings,
   saveSettings,
@@ -18,11 +19,20 @@ import {
 
 // --- normalizeSettings ---
 
-test('normalizeSettings keeps a valid theme and icon style, and falls back on bad ones', () => {
+test('normalizeSettings keeps a valid theme, icon style, and custom CSS', () => {
   assert.deepEqual(
-    normalizeSettings({ theme: 'midnight', iconStyle: 'menu' }),
-    { theme: 'midnight', iconStyle: 'menu' },
+    normalizeSettings({ theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */' }),
+    { theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */' },
   );
+});
+
+test('normalizeSettings accepts the newer theme ids', () => {
+  for (const id of ['tokyonight', 'dracula', 'nord', 'gruvbox', 'catppuccin-latte', 'system']) {
+    assert.equal(normalizeSettings({ theme: id }).theme, id);
+  }
+});
+
+test('normalizeSettings falls back on an unknown theme or icon style', () => {
   assert.deepEqual(
     normalizeSettings({ theme: 'nope', iconStyle: 'nope' }),
     DEFAULT_SETTINGS,
@@ -31,7 +41,10 @@ test('normalizeSettings keeps a valid theme and icon style, and falls back on ba
 
 test('normalizeSettings drops unknown fields such as a legacy groups list', () => {
   const stored = { theme: 'paper', iconStyle: 'hover', groups: [['a.com', 'b.com']], extra: 42 };
-  assert.deepEqual(normalizeSettings(stored), { theme: 'paper', iconStyle: 'hover' });
+  assert.deepEqual(
+    normalizeSettings(stored),
+    { theme: 'paper', iconStyle: 'hover', customCss: '' },
+  );
 });
 
 test('normalizeSettings with no input returns the defaults', () => {
@@ -40,8 +53,20 @@ test('normalizeSettings with no input returns the defaults', () => {
   assert.deepEqual(normalizeSettings(undefined), DEFAULT_SETTINGS);
 });
 
-test('the defaults have a theme, an icon style, and are frozen', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { theme: 'graphite', iconStyle: 'hover' });
+test('normalizeSettings drops a non-string customCss and defaults to empty', () => {
+  for (const bad of [42, true, null, {}, ['x']]) {
+    assert.equal(normalizeSettings({ customCss: bad }).customCss, '');
+  }
+});
+
+test('normalizeSettings truncates an oversized customCss at the cap', () => {
+  const oversized = 'a'.repeat(CUSTOM_CSS_MAX + 1000);
+  const clean = normalizeSettings({ customCss: oversized });
+  assert.equal(clean.customCss.length, CUSTOM_CSS_MAX);
+});
+
+test('the defaults have menu as the tray style and are frozen', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { theme: 'graphite', iconStyle: 'menu', customCss: '' });
   assert.ok(Object.isFrozen(DEFAULT_SETTINGS));
 });
 
@@ -71,7 +96,7 @@ function fakeChrome({ sync = true, syncFails = false, local = true } = {}) {
   return { chrome: chromeStub, stores };
 }
 
-const PICKED = { theme: 'paper', iconStyle: 'menu' };
+const PICKED = { theme: 'tokyonight', iconStyle: 'hover', customCss: ':root { --mauve: hotpink; }' };
 
 test('settings round trip through sync', async () => {
   const { chrome, stores } = fakeChrome();
@@ -96,7 +121,7 @@ test('local is used when sync errors', async () => {
 });
 
 test('settings saved to local after sync refuses the write are the ones loaded', async () => {
-  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover' } }, local: {} };
+  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover', customCss: '' } }, local: {} };
   const chrome = { runtime: {}, storage: {} };
   const area = store => ({
     get(key, cb) { cb(key in store ? { [key]: store[key] } : {}); },
@@ -127,8 +152,8 @@ test('loading with nothing stored, or no storage at all, gives the defaults', as
 
 test('saving cleans what it is given; legacy keys are dropped', async () => {
   const { chrome, stores } = fakeChrome();
-  await saveSettings(chrome, { theme: 'midnight', iconStyle: 'menu', groups: [['a', 'b']], extra: true });
-  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu' });
+  await saveSettings(chrome, { theme: 'midnight', iconStyle: 'menu', customCss: '', groups: [['a', 'b']], extra: true });
+  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu', customCss: '' });
 });
 
 test('saving with no storage rejects', async () => {

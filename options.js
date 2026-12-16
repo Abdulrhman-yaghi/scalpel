@@ -1,41 +1,144 @@
 // Snatch URL - options.js
 //
-// Two settings worth saving: a theme and an icon style. Both are a single
-// choice from a dropdown, so each change saves itself - there is nothing
-// resembling a form, and no Save button to find.
+// A single-column settings page served in its own tab (see manifest.json's
+// `options_ui.open_in_tab`). Every control saves itself: a theme card on
+// click, a tray radio on change, the custom CSS with a 400 ms debounce.
+// No Save button anywhere.
 
-import { loadSettings, saveSettings, DEFAULT_SETTINGS, THEMES, ICON_STYLES } from './settings.js';
+import {
+  loadSettings,
+  saveSettings,
+  onSettingsChanged,
+  DEFAULT_SETTINGS,
+  ICON_STYLES,
+  CUSTOM_CSS_MAX,
+} from './settings.js';
+import { SYSTEM_THEME, THEMES, themeCss } from './themes.js';
 
 const $ = id => document.getElementById(id);
 
-let summaryTimer = null;
+// Variables worth advertising in the "Variables you can override" table.
+// Kept short on purpose: an exhaustive list in themes.js would be noise.
+const VARS = [
+  ['--base', 'Page background'],
+  ['--mantle', 'URL bar and row background'],
+  ['--text', 'Primary text'],
+  ['--muted', 'Secondary text (labels, hints)'],
+  ['--mauve', 'Accent (focus, header)'],
+  ['--blue', 'Query parameter names, hash prefix'],
+  ['--green', 'Query parameter values, success toast'],
+  ['--peach', 'Path segments'],
+  ['--red', 'Destructive actions, errors'],
+];
 
-function applyTheme(name) {
-  const theme = THEMES.includes(name) ? name : THEMES[0];
-  document.documentElement.setAttribute('data-theme', theme);
-  const link = $('theme-link');
-  if (link) link.href = `theme-${theme}.css`;
+let summaryTimer = null;
+let cssTimer = null;
+
+// --- Look: theme stylesheet + custom CSS. Same shape as popup.js. ---
+
+function applyLook(settings) {
+  let themeStyle = $('theme-styles');
+  if (!themeStyle) {
+    themeStyle = document.createElement('style');
+    themeStyle.id = 'theme-styles';
+    themeStyle.textContent = themeCss();
+    document.head.prepend(themeStyle);
+  }
+  document.documentElement.dataset.theme = settings.theme;
+  let customStyle = $('custom-css');
+  if (!customStyle) {
+    customStyle = document.createElement('style');
+    customStyle.id = 'custom-css';
+    document.head.append(customStyle);
+  }
+  customStyle.textContent = settings.customCss || '';
 }
+
+// --- Theme grid ---
+
+function themeCard(id, label, kind, current, palette) {
+  const card = document.createElement('label');
+  card.className = 'theme-card';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'theme';
+  input.value = id;
+  input.checked = id === current;
+  input.addEventListener('change', () => {
+    document.documentElement.dataset.theme = id;
+    save({ theme: id });
+  });
+  const swatch = document.createElement('span');
+  swatch.className = 'theme-swatch';
+  for (const color of palette) {
+    const chip = document.createElement('i');
+    chip.style.background = color;
+    swatch.append(chip);
+  }
+  const text = document.createElement('span');
+  text.className = 'theme-label';
+  text.append(label);
+  const kindTag = document.createElement('span');
+  kindTag.className = 'theme-kind';
+  kindTag.textContent = kind;
+  text.append(kindTag);
+  card.append(input, swatch, text);
+  return card;
+}
+
+function renderThemes(current) {
+  const panel = $('themes');
+  panel.replaceChildren();
+  const addSection = (title, cards) => {
+    const h = document.createElement('h3');
+    h.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'theme-grid';
+    grid.append(...cards);
+    panel.append(h, grid);
+  };
+  const systemPalette = [
+    THEMES.find(t => t.id === 'paper').palette.base,
+    THEMES.find(t => t.id === 'graphite').palette.base,
+    THEMES.find(t => t.id === 'paper').palette.mauve,
+    THEMES.find(t => t.id === 'graphite').palette.mauve,
+  ];
+  addSection('Automatic', [
+    themeCard(SYSTEM_THEME.id, SYSTEM_THEME.label, 'auto', current, systemPalette),
+  ]);
+  const paletteOf = t => [t.palette.base, t.palette.text, t.palette.mauve, t.palette.green];
+  addSection(
+    'Dark',
+    THEMES.filter(t => t.kind === 'dark').map(t => themeCard(t.id, t.label, 'dark', current, paletteOf(t))),
+  );
+  addSection(
+    'Light',
+    THEMES.filter(t => t.kind === 'light').map(t => themeCard(t.id, t.label, 'light', current, paletteOf(t))),
+  );
+}
+
+// --- Status line ---
 
 function showSummary(text, kind) {
   const node = $('summary');
   node.className = 'summary' + (kind ? ' ' + kind : '');
   node.textContent = text;
   clearTimeout(summaryTimer);
-  if (kind === 'saved') summaryTimer = setTimeout(() => { node.textContent = ''; }, 2000);
+  if (kind === 'saved') summaryTimer = setTimeout(() => { node.textContent = ''; }, 1500);
 }
 
 function showWhere(area) {
   $('where').textContent = area === 'sync'
-    ? 'Settings are kept in your browser profile\'s synced extension storage, so they follow you to other devices signed in to the same profile.'
+    ? "Settings are kept in your browser profile's synced extension storage, so they follow you to other devices signed in to the same profile."
     : 'Settings are kept on this device only: synced extension storage is not available here.';
 }
 
-async function save() {
-  const theme = THEMES.includes($('theme').value) ? $('theme').value : DEFAULT_SETTINGS.theme;
-  const iconStyle = ICON_STYLES.includes($('iconStyle').value) ? $('iconStyle').value : DEFAULT_SETTINGS.iconStyle;
+// --- Save ---
+
+async function save(patch) {
   try {
-    const area = await saveSettings(chrome, { theme, iconStyle });
+    const current = await loadSettings(chrome);
+    const area = await saveSettings(chrome, { ...current, ...patch });
     showSummary('Saved.', 'saved');
     showWhere(area);
   } catch (e) {
@@ -43,28 +146,82 @@ async function save() {
   }
 }
 
-async function load() {
-  const settings = await loadSettings(chrome);
-  $('theme').value = settings.theme;
-  $('iconStyle').value = settings.iconStyle;
-  applyTheme(settings.theme);
-  // Which area holds them is only known from a write; say the likely one.
-  showWhere(chrome.storage && chrome.storage.sync ? 'sync' : 'local');
+// --- Shortcut panel ---
+
+async function paintShortcut() {
+  const kbd = $('shortcut');
+  if (!chrome.commands || !chrome.commands.getAll) {
+    kbd.textContent = 'not available in this browser';
+    return;
+  }
+  try {
+    const cmds = await new Promise(resolve => chrome.commands.getAll(resolve));
+    const action = cmds.find(c => c.name === '_execute_action');
+    kbd.textContent = action && action.shortcut ? action.shortcut : 'not set';
+  } catch {
+    kbd.textContent = 'not set';
+  }
 }
 
-$('theme').addEventListener('change', e => {
-  applyTheme(e.target.value);
-  save();
-});
-$('iconStyle').addEventListener('change', save);
+// --- Variables reference ---
 
-// Chrome refuses to let an extension navigate to chrome:// URLs with
-// tabs.update, but tabs.create opens a new one just fine.
-$('open-shortcuts').addEventListener('click', e => {
-  e.preventDefault();
-  if (chrome.tabs && chrome.tabs.create) {
-    chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+function paintVars() {
+  const table = $('vars-table');
+  for (const [name, what] of VARS) {
+    const row = table.insertRow();
+    const nameCell = row.insertCell();
+    nameCell.innerHTML = `<code>${name}</code>`;
+    row.insertCell().textContent = what;
   }
-});
+}
 
-load();
+// --- Boot ---
+
+async function main() {
+  const settings = await loadSettings(chrome);
+  applyLook(settings);
+  renderThemes(settings.theme);
+
+  for (const input of document.querySelectorAll('input[name="iconStyle"]')) {
+    input.checked = input.value === settings.iconStyle;
+    input.addEventListener('change', () => {
+      if (ICON_STYLES.includes(input.value)) save({ iconStyle: input.value });
+    });
+  }
+
+  const css = $('customCss');
+  css.value = settings.customCss;
+  css.maxLength = CUSTOM_CSS_MAX;
+  $('css-limit').textContent = CUSTOM_CSS_MAX.toLocaleString();
+  css.addEventListener('input', () => {
+    clearTimeout(cssTimer);
+    cssTimer = setTimeout(() => save({ customCss: css.value }), 400);
+  });
+  $('clear-css').addEventListener('click', () => {
+    css.value = '';
+    save({ customCss: '' });
+  });
+
+  $('open-shortcuts').addEventListener('click', e => {
+    e.preventDefault();
+    if (chrome.tabs && chrome.tabs.create) {
+      chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+    }
+  });
+
+  await paintShortcut();
+  paintVars();
+  showWhere(chrome.storage && chrome.storage.sync ? 'sync' : 'local');
+
+  // React to a write from the popup or from another device.
+  onSettingsChanged(chrome, next => {
+    applyLook(next);
+    renderThemes(next.theme);
+    for (const input of document.querySelectorAll('input[name="iconStyle"]')) {
+      input.checked = input.value === next.iconStyle;
+    }
+    if (css.value !== next.customCss) css.value = next.customCss;
+  });
+}
+
+main();

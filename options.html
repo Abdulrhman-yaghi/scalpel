@@ -1,54 +1,67 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="graphite">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Snatch URL settings</title>
   <link rel="stylesheet" href="styles.css">
-  <link id="theme-link" rel="stylesheet" href="theme-graphite.css">
 </head>
 <body class="options">
   <main class="opts">
     <h1>Snatch URL settings</h1>
-
-    <section>
-      <h2>Appearance</h2>
-      <p>The popup's palette and the way per-part actions are reached.</p>
-      <div class="opts-row">
-        <label for="theme">Theme</label>
-        <select id="theme" class="opts-select">
-          <option value="graphite">Graphite — deep charcoal, cool blue accent (default)</option>
-          <option value="paper">Paper — warm off-white, burnt orange accent</option>
-          <option value="midnight">Midnight — deep navy, cyan accent</option>
-          <option value="catppuccin">Catppuccin — mauve and teal (original)</option>
-        </select>
-      </div>
-      <div class="opts-row">
-        <label for="iconStyle">Per-part actions in the bar</label>
-        <select id="iconStyle" class="opts-select">
-          <option value="hover">Hover icons — a copy / edit / delete icon row appears below each part.</option>
-          <option value="menu">Menu — a labelled list of actions appears below each part.</option>
-        </select>
-      </div>
-      <p class="opts-note">Single click copies, double click edits.</p>
-      <div class="opts-actions">
-        <span id="summary" class="summary" role="status"></span>
-      </div>
-      <p class="opts-note" id="where"></p>
-    </section>
+    <p class="opts-note">Changes apply right away &mdash; no save button.</p>
 
     <section>
       <h2>Keyboard shortcut</h2>
       <p>
-        Open Snatch URL from any page with a keyboard shortcut. The default is
-        <kbd>Ctrl+Shift+U</kbd> on Windows and Linux, <kbd>⌘+Shift+U</kbd> on Mac. You can change
-        it to anything you like on Chrome's extension shortcut page.
+        Press <kbd id="shortcut">&hellip;</kbd> on any tab to open Snatch URL.
       </p>
       <p>
-        <a href="#" id="open-shortcuts" class="opts-link">Open Chrome's extension shortcut page →</a>
+        <a href="#" id="open-shortcuts" class="opts-link">Change it in Chrome's extension shortcut page &rarr;</a>
       </p>
       <p class="opts-note">On a brand-new install the shortcut may show as unassigned; set it there and it survives updates.</p>
     </section>
+
+    <section>
+      <h2>Theme</h2>
+      <p>Picks the popup palette. The date picker inherits it through <code>color-scheme</code>.</p>
+      <div id="themes" class="themes" role="radiogroup" aria-label="Theme"></div>
+    </section>
+
+    <section>
+      <h2>Tray style</h2>
+      <p>How the per-part Copy / Edit / Delete actions appear.</p>
+      <label class="choice">
+        <input type="radio" name="iconStyle" value="menu">
+        <span>Menu &mdash; a labelled list with keyboard hints (new default).</span>
+      </label>
+      <label class="choice">
+        <input type="radio" name="iconStyle" value="hover">
+        <span>Icons &mdash; a compact row of glyphs.</span>
+      </label>
+    </section>
+
+    <section>
+      <h2>Custom CSS</h2>
+      <p>
+        Saved as you type and applied after the theme, so a <code>:root</code> override here wins over any theme. Up to <span id="css-limit"></span> characters.
+      </p>
+      <textarea id="customCss" class="opts-textarea" spellcheck="false" rows="10" placeholder=":root {
+  --mauve: hotpink;
+  --green: #a7f3d0;
+}
+.prow-badge { text-transform: lowercase; }"></textarea>
+      <div class="opts-actions">
+        <button id="clear-css" type="button" class="opts-btn-secondary">Clear</button>
+        <span id="summary" class="summary" role="status"></span>
+      </div>
+      <details class="opts-vars">
+        <summary>Variables you can override</summary>
+        <table id="vars-table"></table>
+      </details>
+    </section>
+
+    <p class="opts-note" id="where"></p>
   </main>
 
   <script type="module" src="options.js"></script>

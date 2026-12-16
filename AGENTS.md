@@ -68,24 +68,33 @@ reads the fresh URL back. If multi-edit batching ever comes back, revive the
 
 ## Settings
 
-`settings.js` stores two values in `chrome.storage.sync` with a `storage.local`
-fallback: a theme name (one of `graphite`, `paper`, `midnight`, `catppuccin`) and an
-icon style (`hover` or `menu`). The storage object is passed in to tests and the
-demo so they can hand in a fake. Sync is tried first and local is used when sync is
-missing, errors (which is how Firefox reports sync as unavailable), or refuses a
-write; a fallback save removes sync's copy so it can't hide the local one.
-`normalizeSettings` drops unknown fields so an install upgraded from an older build
-with a legacy `groups` field reads clean. `options.html` / `options.js` is the
-settings page; each dropdown saves itself on change.
+`settings.js` stores three values in `chrome.storage.sync` with a `storage.local`
+fallback: a theme id (validated against `themes.js`), an icon style (`hover` or
+`menu`; `menu` is the default), and a custom-CSS blob (capped at
+`CUSTOM_CSS_MAX` to fit sync's per-item limit). The storage object is passed in
+to tests and the demo so they can hand in a fake. Sync is tried first and local
+is used when sync is missing, errors (which is how Firefox reports sync as
+unavailable), or refuses a write; a fallback save removes sync's copy so it
+can't hide the local one. `normalizeSettings` drops unknown fields so an install
+upgraded from an older build with a legacy `groups` field reads clean.
+`onSettingsChanged(chrome, listener)` wraps `chrome.storage.onChanged` so the
+popup can react to a write from the options page without a reload. The settings
+page opens in its own tab (`options_ui.open_in_tab: true`); each control saves
+itself on change (the textarea debounces 400 ms). No Save button.
 
 ## Themes
 
-Each palette lives in its own file (`theme-<name>.css`) and sets the CSS custom
-properties for that theme under `:root[data-theme="<name>"]`. `styles.css` has a
-fallback `:root` block for when no theme file loads. `popup.js` and `options.js`
-pick a theme by setting `data-theme` on `<html>` and updating the `href` of
-`#theme-link` at load. Adding a new theme is one CSS file + one line in `THEMES` in
-`settings.js` + one `<option>` in `options.html`.
+`themes.js` is the single source of truth: an array of palette objects (id,
+label, kind, 18-slot palette). `themeCss()` emits the CSS for every theme at
+once, wrapped in `:where()` so a user's `:root { --mauve: ... }` in Custom CSS
+beats it by specificity. Each theme sets `color-scheme: light|dark` so native
+widgets - the date and datetime-local pickers especially - match the theme.
+`popup.js` and `options.js` each call `applyLook({theme, customCss})` at load,
+which injects the theme `<style>` once, sets `data-theme` on `<html>`, and
+appends the user's custom CSS as its own `<style>` after the theme (so it
+cascades last). Adding a theme is one entry in `THEMES` in `themes.js` - no
+HTML, no CSS file. The `system` pseudo-theme follows `prefers-color-scheme`:
+paper when light, graphite when dark.
 
 ## Commands and permissions
 
