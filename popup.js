@@ -630,6 +630,12 @@ function deletePart(t) {
     : (t.role === 'hashkey' || t.role === 'hashval') ? deleteHashEntry(model, t.index)
     : { ok: false, error: 'Cannot delete this.' };
   if (!result.ok) { showError(result.error); return; }
+  // Re-render from the mutated model so the deleted row disappears
+  // immediately. The popup doesn't observe tab URL changes, so without a
+  // render here the old row stays visible until the user re-opens the
+  // popup even though chrome.tabs.update navigated the tab.
+  activeId = null;
+  render();
   navigate(buildUrl(model));
 }
 
