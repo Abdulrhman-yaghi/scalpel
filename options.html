@@ -29,16 +29,39 @@
     </section>
 
     <section>
-      <h2>Tray style</h2>
-      <p>How the per-part Copy / Edit / Delete actions appear.</p>
+      <h2>Hover tray</h2>
+      <p>The floating popover under a part when hovered. Each row already carries its own action buttons.</p>
       <label class="choice">
         <input type="radio" name="iconStyle" value="menu">
-        <span>Menu &mdash; a labelled list with keyboard hints (new default).</span>
+        <span>Menu &mdash; a labelled list with keyboard hints (default).</span>
       </label>
       <label class="choice">
         <input type="radio" name="iconStyle" value="hover">
         <span>Icons &mdash; a compact row of glyphs.</span>
       </label>
+      <label class="choice">
+        <input type="radio" name="iconStyle" value="off">
+        <span>Off &mdash; no popover. Only the inline row buttons act.</span>
+      </label>
+    </section>
+
+    <section>
+      <h2>Click actions</h2>
+      <p>What a click on a part does. <em>Edit full URL</em> replaces the top bar with one editable text input.</p>
+      <div class="clicks-grid">
+        <label class="click-row">
+          <span>Single click</span>
+          <select name="clicks.single"></select>
+        </label>
+        <label class="click-row">
+          <span>Double click</span>
+          <select name="clicks.double"></select>
+        </label>
+        <label class="click-row">
+          <span>Triple click</span>
+          <select name="clicks.triple"></select>
+        </label>
+      </div>
     </section>
 
     <section>

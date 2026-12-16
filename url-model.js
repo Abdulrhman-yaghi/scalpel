@@ -346,6 +346,14 @@ export function deleteSegment(model, index) {
   return OK;
 }
 
+/** Append a new path segment. A blank segment is rejected, as Add already did. */
+export function addSegment(model, text) {
+  const trimmed = text.trim();
+  if (trimmed === '') return reject(BLANK_SEGMENT);
+  model.segments.push({ raw: encodeSegment(trimmed), text: trimmed });
+  return OK;
+}
+
 /** Rename one query param. A blank key is rejected (F6). */
 export function setKey(model, index, text) {
   const trimmed = text.trim();

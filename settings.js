@@ -10,17 +10,25 @@
 
 import { themeIds } from './themes.js';
 
-/** @typedef {{theme: string, iconStyle: IconStyle, customCss: string}} Settings */
-/** @typedef {'hover'|'menu'} IconStyle */
+/** @typedef {{theme: string, iconStyle: IconStyle, customCss: string, clicks: Clicks}} Settings */
+/** @typedef {'off'|'hover'|'menu'} IconStyle */
+/** @typedef {{single: ClickAction, double: ClickAction, triple: ClickAction}} Clicks */
+/** @typedef {'copy'|'edit'|'edit-full-url'|'none'} ClickAction */
 
-/** The ways copy and edit are reached in the bar. Menu is the default:
- *  longer labels + keyboard hints read better than four small icons. */
-export const ICON_STYLES = Object.freeze(['hover', 'menu']);
+/** The ways copy and edit are reached in the bar: off (row buttons only),
+ *  hover (icon tray under the part), menu (labelled list). */
+export const ICON_STYLES = Object.freeze(['off', 'hover', 'menu']);
+
+/** Actions a click on a part can trigger. `edit-full-url` swaps the URL bar
+ *  for a text input of the whole URL; defaulting it to the triple-click
+ *  keeps a familiar single/double rhythm for the common two actions. */
+export const CLICK_ACTIONS = Object.freeze(['copy', 'edit', 'edit-full-url', 'none']);
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'graphite',
   iconStyle: 'menu',
   customCss: '',
+  clicks: Object.freeze({ single: 'copy', double: 'edit', triple: 'edit-full-url' }),
 });
 
 /** Hard cap on the custom-CSS blob, to keep writes under sync's per-item
@@ -45,7 +53,15 @@ export function normalizeSettings(raw) {
     : DEFAULT_SETTINGS.iconStyle;
   let customCss = raw && typeof raw.customCss === 'string' ? raw.customCss : '';
   if (customCss.length > CUSTOM_CSS_MAX) customCss = customCss.slice(0, CUSTOM_CSS_MAX);
-  return { theme, iconStyle, customCss };
+  const defClicks = DEFAULT_SETTINGS.clicks;
+  const pickClick = (v, def) => CLICK_ACTIONS.includes(v) ? v : def;
+  const rawClicks = raw && raw.clicks || {};
+  const clicks = {
+    single: pickClick(rawClicks.single, defClicks.single),
+    double: pickClick(rawClicks.double, defClicks.double),
+    triple: pickClick(rawClicks.triple, defClicks.triple),
+  };
+  return { theme, iconStyle, customCss, clicks };
 }
 
 // --- Storage ---

@@ -11,9 +11,11 @@ import {
   buildUrl,
   setSegment,
   deleteSegment,
+  addSegment,
   setKey,
   setValue,
   deleteEntry,
+  addEntry,
   setHost,
   setHash,
   setHashSegment,
@@ -75,7 +77,10 @@ function el(tag, className, text) {
 }
 
 function iconStyle() {
-  return settings.iconStyle === 'menu' ? 'menu' : 'hover';
+  return settings.iconStyle || DEFAULT_SETTINGS.iconStyle;
+}
+function clicksCfg() {
+  return settings.clicks || DEFAULT_SETTINGS.clicks;
 }
 
 // --- Toasts ---
@@ -235,11 +240,18 @@ function renderParams() {
       port: tok.tokens.find(t => t.role === 'port'),
     });
   }
-  if (model.segments.length > 0) {
-    sections.push({ label: 'Path', kind: 'path', role: 'seg' });
+  // Path and Query always show when the URL is editable, even when empty, so
+  // the Add row is always within reach. Hash sections still appear only when
+  // they exist; a hash route is specific enough that silently materialising
+  // one would surprise.
+  if (!restricted || model.segments.length > 0) {
+    sections.push({ label: 'Path', kind: 'path', role: 'seg', add: !restricted ? 'seg' : null });
   }
-  if (model.entries.length > 0) {
-    sections.push({ label: 'Query parameters', kind: 'kv', keyRole: 'key', valRole: 'val' });
+  if (!restricted || model.entries.length > 0) {
+    sections.push({
+      label: 'Query parameters', kind: 'kv', keyRole: 'key', valRole: 'val',
+      add: !restricted ? 'param' : null,
+    });
   }
   if (model.hashRoute && model.hashRoute.segments.length > 0) {
     sections.push({ label: 'Fragment path', kind: 'path', role: 'hashseg' });
@@ -256,14 +268,51 @@ function renderParams() {
       for (const s of tok.tokens.filter(t => t.role === sec.role)) {
         panel.append(makePathRow(s));
       }
+      if (sec.add === 'seg') panel.append(makeAddRow('Add segment', addPathSegment));
     } else {
       const keys = tok.tokens.filter(t => t.role === sec.keyRole);
       for (const k of keys) {
         const v = tok.tokens.find(t => t.role === sec.valRole && t.index === k.index);
         panel.append(makeParamRow(k, v));
       }
+      if (sec.add === 'param') panel.append(makeAddRow('Add parameter', addQueryParam));
     }
   }
+}
+
+function makeAddRow(label, run) {
+  const row = el('button', 'prow prow-add');
+  row.type = 'button';
+  row.setAttribute('role', 'listitem');
+  const plus = el('span', 'prow-add-plus');
+  plus.innerHTML = ICON.plus;
+  row.append(plus);
+  row.append(el('span', 'prow-add-label', label));
+  row.addEventListener('click', e => { e.stopPropagation(); run(); });
+  return row;
+}
+
+function addPathSegment() {
+  if (restricted) return;
+  const result = addSegment(model, 'new');
+  if (!result.ok) { showError(result.error); return; }
+  render();
+  navigate(buildUrl(model));
+  // After render, the new segment is the last `seg` token - open edit on it.
+  const segs = tok.tokens.filter(x => x.role === 'seg');
+  const last = segs[segs.length - 1];
+  if (last) { activeId = last.id; editPart(last.id, 'params'); }
+}
+
+function addQueryParam() {
+  if (restricted) return;
+  const result = addEntry(model, 'key', '');
+  if (!result.ok) { showError(result.error); return; }
+  render();
+  navigate(buildUrl(model));
+  const keys = tok.tokens.filter(x => x.role === 'key');
+  const last = keys[keys.length - 1];
+  if (last) { activeId = last.id; editPart(last.id, 'params'); }
 }
 
 function makeHostRow(scheme, userinfo, host, port) {
@@ -325,6 +374,7 @@ function rowActions(t) {
   btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
   if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
   if (isEditable(t)) btn(ICON.edit, `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, 'params'); });
+  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.cut, `Trim URL after ${what}`, () => deleteAfterHere(t), 'danger');
   if (DELETABLE.has(t.role)) btn(ICON.delete, `Delete ${what}`, () => deletePart(t), 'danger');
   return wrap;
 }
@@ -402,6 +452,7 @@ function hideTray() {
 
 function canShowTrayFor(t) {
   // Non-editable roles (scheme, userinfo, port) have no actions, so no tray.
+  if (iconStyle() === 'off') return false;
   return isEditable(t);
 }
 
@@ -446,6 +497,7 @@ function showTrayFor(t, anchor, opts = {}) {
   };
 
   const canCopyUntil = COPY_UNTIL_HERE.has(t.role);
+  const canTrim = canCopyUntil;  // the roles that have a "prefix" also have a "suffix".
 
   if (restricted) {
     btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
@@ -455,11 +507,13 @@ function showTrayFor(t, anchor, opts = {}) {
     if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(t, 'decoded'));
     if (canCopyUntil) item('Copy URL until here', '', () => copyUntilHere(t));
     if (isEditable(t)) item('Edit', 'dbl-click', () => { activeId = t.id; render(); editPart(t.id, containerId); });
+    if (canTrim) item('Trim URL after here', '', () => deleteAfterHere(t), 'danger');
     if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t), 'danger');
   } else {
     btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
     if (canCopyUntil) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
     if (isEditable(t)) btn(ICON.edit, `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, containerId); });
+    if (canTrim) btn(ICON.cut, `Trim URL after ${what}`, () => deleteAfterHere(t), 'danger');
     if (DELETABLE.has(t.role)) btn(ICON.delete, `Delete ${what}`, () => deletePart(t), 'danger');
   }
 
@@ -587,13 +641,52 @@ function editPart(id, containerId = 'url-line') {
   let popover = null;
   if (dateInfo?.kind === 'date') {
     popover = el('div', 'date-popover');
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const add = (days) => { const d = new Date(today); d.setUTCDate(d.getUTCDate() + days); return iso(d); };
+    const quick = [
+      { label: 'Yesterday', v: add(-1) },
+      { label: 'Today', v: add(0) },
+      { label: 'Tomorrow', v: add(1) },
+      { label: '+7d', v: add(7) },
+      { label: '+30d', v: add(30) },
+    ];
     popover.innerHTML =
+      `<div class="date-quick">` +
+        quick.map(q => `<button type="button" class="date-quick-btn" data-value="${q.v}">${q.label}</button>`).join('') +
+      `</div>` +
       `<calendar-date value="${t.text}">` +
         `<svg aria-label="Previous" slot="previous" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>` +
         `<svg aria-label="Next" slot="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>` +
         `<calendar-month></calendar-month>` +
-      `</calendar-date>`;
+      `</calendar-date>` +
+      `<div class="date-preview" aria-live="polite"></div>`;
     $('app').append(popover);
+    const preview = popover.querySelector('.date-preview');
+    const paintPreview = (isoStr) => {
+      const [y, m, day] = isoStr.split('-').map(Number);
+      if (!y || !m || !day) { preview.textContent = ''; return; }
+      const d = new Date(Date.UTC(y, m - 1, day));
+      const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()];
+      const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1];
+      const diff = Math.round((d - today) / 86400000);
+      const rel = diff === 0 ? 'today'
+        : diff === 1 ? 'tomorrow'
+        : diff === -1 ? 'yesterday'
+        : diff > 0 ? `in ${diff} days`
+        : `${-diff} days ago`;
+      preview.textContent = `${wd}, ${day} ${mo} ${y} · ${rel}`;
+    };
+    paintPreview(t.text);
+    popover.querySelectorAll('.date-quick-btn').forEach(btn => {
+      btn.addEventListener('mousedown', e => e.preventDefault());
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.value;
+        input.value = v;
+        finish(true);
+      });
+    });
     const anchor = input.getBoundingClientRect();
     const appRect = $('app').getBoundingClientRect();
     popover.style.left = `${Math.round(anchor.left - appRect.left)}px`;
@@ -612,6 +705,7 @@ function editPart(id, containerId = 'url-line') {
       popover.style.top = `${Math.round(top)}px`;
     });
     const cal = popover.querySelector('calendar-date');
+    cal.addEventListener('focusday', e => paintPreview(iso(e.detail)));
     cal.addEventListener('change', e => {
       const picked = e.target.value;
       if (!picked) return;
@@ -679,6 +773,76 @@ function editPart(id, containerId = 'url-line') {
   });
 }
 
+/** One-click dispatch. `action` is a Clicks member; callers pass the token
+ *  under the click and the id of the container the click was in, so Edit
+ *  stays on whichever side (bar or list) the user acted from. */
+function runClickAction(action, t, containerId) {
+  if (action === 'none') return;
+  if (action === 'copy') { copyPart(t, 'raw'); markActive(); return; }
+  if (action === 'edit') {
+    if (!isEditable(t) || restricted) { copyPart(t, 'raw'); return; }
+    editPart(t.id, containerId);
+    return;
+  }
+  if (action === 'edit-full-url') {
+    if (restricted) { copyPart(t, 'raw'); return; }
+    editFullUrl();
+    return;
+  }
+}
+
+/** Replace the URL bar with one input holding the current URL; Enter
+ *  navigates to it, Escape cancels. Nothing is staged - the model is
+ *  rebuilt from the new URL on the next render. */
+function editFullUrl() {
+  if (restricted) { showError(CANNOT_EDIT); return; }
+  if (editing) editing.finish(true);
+  const line = $('url-line');
+  const input = el('input', 'type-over full-url-input');
+  input.type = 'text';
+  input.value = tok.text;
+  input.setAttribute('aria-label', 'Edit full URL');
+  line.replaceChildren(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = (go) => {
+    if (done) return;
+    done = true;
+    editing = null;
+    const next = input.value.trim();
+    if (!go || next === '' || next === tok.text) { render(); return; }
+    const parsed = parseUrl(next);
+    if (!parsed) { showError('Not a valid URL.'); done = false; editing = { finish }; input.select(); return; }
+    model = parsed;
+    activeId = null;
+    render();
+    navigate(buildUrl(model));
+  };
+  editing = { finish };
+  input.addEventListener('blur', () => finish(false));
+  input.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+}
+
+/** Trim the URL at this part - keep the prefix through `t.end`, drop the
+ *  rest. Reparse so model/tokens line up with what the browser will show.
+ *  Allowed on every part except the host (which is the start of the URL). */
+function deleteAfterHere(t) {
+  if (restricted) { showError(CANNOT_EDIT); return; }
+  if (!t || t.role === 'host' || t.role === 'scheme' || t.role === 'userinfo' || t.role === 'port') return;
+  const trimmed = tok.text.slice(0, t.end);
+  const next = parseUrl(trimmed);
+  if (!next) { showError('Cannot trim here.'); return; }
+  model = next;
+  activeId = null;
+  render();
+  navigate(buildUrl(model));
+}
+
 function deletePart(t) {
   if (restricted) { showError(CANNOT_EDIT); return; }
   if (!DELETABLE.has(t.role)) return;
@@ -719,35 +883,38 @@ function bindUi() {
  * URL bar (a linear list of parts the user can walk through).
  */
 function bindContainer(container, { arrows }) {
-  // Click = copy, dbl-click = edit. The single-click action is deferred by
-  // the dbl-click interval so a dbl-click can cancel it; otherwise typing
-  // over a part would always be preceded by a stray copy toast.
+  // Click is dispatched by `detail` (1/2/3+) to the user-configured actions
+  // in `settings.clicks`. Every count waits a short tick so a follow-up
+  // click can supersede it - otherwise detail=2 would run `double` even
+  // when a triple is on its way. 220ms matches a comfortable multi-click
+  // cadence without making a bare single-click copy feel sluggish.
   container.addEventListener('click', e => {
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && container.contains(sel.anchorNode)) return;
     const part = e.target.closest('.pt');
     if (!part) return;
     const t = tokenById(part.dataset.id);
     if (!t) return;
     activeId = t.id;
-    if (e.detail !== 1) return;
-    if (singleClickTimer) clearTimeout(singleClickTimer);
+    if (singleClickTimer) { clearTimeout(singleClickTimer); singleClickTimer = null; }
+    const cfg = clicksCfg();
+    const detail = e.detail;
+    // Triple (or more) can't be superseded by a higher count in practice,
+    // so fire it now.
+    const wait = detail >= 3 ? 0 : 220;
     singleClickTimer = setTimeout(() => {
       singleClickTimer = null;
-      copyPart(t, 'raw');
+      const action = detail >= 3 ? cfg.triple
+                   : detail === 2 ? cfg.double
+                   : cfg.single;
+      runClickAction(action, t, container.id);
       markActive();
-    }, 180);
+    }, wait);
   });
 
+  // dblclick fires in addition to the counted clicks above; we rely on the
+  // click handler for dispatch and only prevent the browser's own "select
+  // word" behaviour that would otherwise land on the part.
   container.addEventListener('dblclick', e => {
-    if (singleClickTimer) { clearTimeout(singleClickTimer); singleClickTimer = null; }
-    const part = e.target.closest('.pt');
-    if (!part) return;
-    const t = tokenById(part.dataset.id);
-    if (!t || !isEditable(t) || restricted) return;
-    e.preventDefault();
-    activeId = t.id;
-    editPart(t.id, container.id);
+    if (e.target.closest('.pt')) e.preventDefault();
   });
 
   // Hover the text of a part to show the floating tray under the mouse;

@@ -31,4 +31,17 @@ export const ICON = {
     `<path d="M10 11v6M14 11v6"/>` +
     `<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
   ),
+  // Scissors: "delete after here" — trim the URL to this part, like cutting
+  // a strip off the right end. Different silhouette from delete/trash so the
+  // two dangerous actions are easy to tell apart.
+  cut: WRAP(
+    `<circle cx="6" cy="6" r="3"/>` +
+    `<circle cx="6" cy="18" r="3"/>` +
+    `<line x1="20" y1="4" x2="8.12" y2="15.88"/>` +
+    `<line x1="14.47" y1="14.48" x2="20" y2="20"/>` +
+    `<line x1="8.12" y1="8.12" x2="12" y2="12"/>`,
+  ),
+  plus: WRAP(
+    `<path d="M12 5v14M5 12h14"/>`,
+  ),
 };

@@ -11,8 +11,16 @@ import {
   onSettingsChanged,
   DEFAULT_SETTINGS,
   ICON_STYLES,
+  CLICK_ACTIONS,
   CUSTOM_CSS_MAX,
 } from './settings.js';
+
+const CLICK_LABELS = {
+  'copy': 'Copy the part',
+  'edit': 'Edit the part',
+  'edit-full-url': 'Edit full URL in the bar',
+  'none': 'Do nothing',
+};
 import { SYSTEM_THEME, THEMES, themeCss } from './themes.js';
 
 const $ = id => document.getElementById(id);
@@ -189,6 +197,24 @@ async function main() {
     });
   }
 
+  for (const key of ['single', 'double', 'triple']) {
+    const sel = document.querySelector(`select[name="clicks.${key}"]`);
+    if (!sel) continue;
+    for (const action of CLICK_ACTIONS) {
+      const opt = document.createElement('option');
+      opt.value = action;
+      opt.textContent = CLICK_LABELS[action];
+      sel.append(opt);
+    }
+    sel.value = settings.clicks[key];
+    sel.addEventListener('change', () => {
+      if (CLICK_ACTIONS.includes(sel.value)) {
+        save({ clicks: { ...settings.clicks, [key]: sel.value } });
+        settings.clicks = { ...settings.clicks, [key]: sel.value };
+      }
+    });
+  }
+
   const css = $('customCss');
   css.value = settings.customCss;
   css.maxLength = CUSTOM_CSS_MAX;
@@ -220,6 +246,11 @@ async function main() {
     for (const input of document.querySelectorAll('input[name="iconStyle"]')) {
       input.checked = input.value === next.iconStyle;
     }
+    for (const key of ['single', 'double', 'triple']) {
+      const sel = document.querySelector(`select[name="clicks.${key}"]`);
+      if (sel) sel.value = next.clicks[key];
+    }
+    settings.clicks = next.clicks;
     if (css.value !== next.customCss) css.value = next.customCss;
   });
 }

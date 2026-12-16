@@ -19,10 +19,12 @@ import {
 
 // --- normalizeSettings ---
 
+const DEFAULT_CLICKS = { single: 'copy', double: 'edit', triple: 'edit-full-url' };
+
 test('normalizeSettings keeps a valid theme, icon style, and custom CSS', () => {
   assert.deepEqual(
     normalizeSettings({ theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */' }),
-    { theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */' },
+    { theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */', clicks: DEFAULT_CLICKS },
   );
 });
 
@@ -43,7 +45,18 @@ test('normalizeSettings drops unknown fields such as a legacy groups list', () =
   const stored = { theme: 'paper', iconStyle: 'hover', groups: [['a.com', 'b.com']], extra: 42 };
   assert.deepEqual(
     normalizeSettings(stored),
-    { theme: 'paper', iconStyle: 'hover', customCss: '' },
+    { theme: 'paper', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS },
+  );
+});
+
+test('normalizeSettings accepts a valid clicks config and falls back on garbage', () => {
+  assert.deepEqual(
+    normalizeSettings({ clicks: { single: 'edit', double: 'copy', triple: 'none' } }).clicks,
+    { single: 'edit', double: 'copy', triple: 'none' },
+  );
+  assert.deepEqual(
+    normalizeSettings({ clicks: { single: 'bogus', double: 'edit', triple: 42 } }).clicks,
+    { single: 'copy', double: 'edit', triple: 'edit-full-url' },
   );
 });
 
@@ -66,8 +79,12 @@ test('normalizeSettings truncates an oversized customCss at the cap', () => {
 });
 
 test('the defaults have menu as the tray style and are frozen', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { theme: 'graphite', iconStyle: 'menu', customCss: '' });
+  assert.deepEqual(DEFAULT_SETTINGS, {
+    theme: 'graphite', iconStyle: 'menu', customCss: '',
+    clicks: DEFAULT_CLICKS,
+  });
   assert.ok(Object.isFrozen(DEFAULT_SETTINGS));
+  assert.ok(Object.isFrozen(DEFAULT_SETTINGS.clicks));
 });
 
 // --- Storage ---
@@ -96,7 +113,10 @@ function fakeChrome({ sync = true, syncFails = false, local = true } = {}) {
   return { chrome: chromeStub, stores };
 }
 
-const PICKED = { theme: 'tokyonight', iconStyle: 'hover', customCss: ':root { --mauve: hotpink; }' };
+const PICKED = {
+  theme: 'tokyonight', iconStyle: 'hover', customCss: ':root { --mauve: hotpink; }',
+  clicks: { single: 'copy', double: 'edit', triple: 'edit-full-url' },
+};
 
 test('settings round trip through sync', async () => {
   const { chrome, stores } = fakeChrome();
@@ -121,7 +141,7 @@ test('local is used when sync errors', async () => {
 });
 
 test('settings saved to local after sync refuses the write are the ones loaded', async () => {
-  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover', customCss: '' } }, local: {} };
+  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS } }, local: {} };
   const chrome = { runtime: {}, storage: {} };
   const area = store => ({
     get(key, cb) { cb(key in store ? { [key]: store[key] } : {}); },
@@ -153,7 +173,7 @@ test('loading with nothing stored, or no storage at all, gives the defaults', as
 test('saving cleans what it is given; legacy keys are dropped', async () => {
   const { chrome, stores } = fakeChrome();
   await saveSettings(chrome, { theme: 'midnight', iconStyle: 'menu', customCss: '', groups: [['a', 'b']], extra: true });
-  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu', customCss: '' });
+  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu', customCss: '', clicks: DEFAULT_CLICKS });
 });
 
 test('saving with no storage rejects', async () => {

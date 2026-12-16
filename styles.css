@@ -336,6 +336,63 @@ body {
 }
 .pt-menu-item.danger:hover .lb, .pt-menu-item.danger:focus .lb { color: var(--red); }
 
+/* --- Options page: click-action dropdowns --- */
+.clicks-grid { display: flex; flex-direction: column; gap: 10px; }
+.click-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.click-row span { font-size: 13px; color: var(--text); }
+.click-row select {
+  background: var(--surface0);
+  border: 1px solid var(--surface1);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+/* --- Add row: the trailing + button on Path and Query sections --- */
+.prow-add {
+  background: transparent;
+  border: 1px dashed var(--surface1);
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-family: var(--ui-font);
+  font-size: 12px;
+  min-height: 34px;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+.prow-add:hover {
+  background: var(--surface0);
+  border-color: var(--mauve);
+  color: var(--text);
+}
+.prow-add-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mauve);
+}
+.prow-add-plus svg { width: 14px; height: 14px; }
+.prow-add-label { font-weight: 500; }
+
+/* --- Full-URL edit (triple-click on a part) --- */
+input.full-url-input {
+  width: 100%;
+  font-family: var(--mono-font);
+  font-size: 15px;
+  padding: 8px 12px;
+}
+
 /* --- Date popover (Cally) ---
    A theme-aware popup under a date-value input. Cally renders days as a
    <table> of <button>s inside its shadow DOM; it exposes the surface
@@ -431,6 +488,61 @@ body {
 }
 .date-popover calendar-month::part(button outside) {
   color: var(--surface2);
+}
+.date-popover calendar-month::part(button disabled) {
+  color: var(--surface2);
+  cursor: not-allowed;
+}
+/* Weekend tint. Cally marks each <td> with `day` + `day-N` where 1=Mon..7=Sun.
+   Day 6 is Saturday, day 7 is Sunday (matches the M T W T F S S header). */
+.date-popover calendar-month::part(td day-6),
+.date-popover calendar-month::part(td day-7) {
+  background: color-mix(in oklab, var(--peach) 8%, transparent);
+}
+.date-popover calendar-month::part(button day-6),
+.date-popover calendar-month::part(button day-7) {
+  color: color-mix(in oklab, var(--peach) 55%, var(--text));
+}
+
+/* Quick-pick chips above the calendar grid. Common relative dates
+   (yesterday, today, +7d) that a free-typed input can't offer. */
+.date-quick {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 0 2px 6px;
+  border-bottom: 1px solid var(--surface0);
+  margin-bottom: 6px;
+}
+.date-quick-btn {
+  background: var(--surface0);
+  border: 1px solid transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--ui-font);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+.date-quick-btn:hover {
+  background: var(--mauve);
+  color: var(--base);
+}
+
+/* Preview line under the grid: the focused day spelled out, plus how far
+   from today ("Saturday, 21 Mar 2026 · 5 days from today"). */
+.date-preview {
+  padding: 8px 4px 2px;
+  border-top: 1px solid var(--surface0);
+  margin-top: 6px;
+  font-family: var(--ui-font);
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  min-height: 16px;
 }
 
 /* --- Type-over input --- */
