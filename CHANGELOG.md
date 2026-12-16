@@ -14,6 +14,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- A live demo on GitHub Pages that runs the real popup and settings page
+  with a simulated browser, and the privacy policy as a web page.
 - End-to-end tests (Playwright, Chromium) that load the real extension and
   cover every popup and options feature. CI runs them in the `e2e` job.
 - Build with WXT, strict TypeScript and pnpm; `pnpm zip` and
