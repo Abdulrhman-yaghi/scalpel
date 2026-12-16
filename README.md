@@ -1,4 +1,13 @@
+<div align="center">
+
+<img src="public/icon/128.png" width="96" height="96" alt="">
+
 # Scalpel
+
+**Edit one part of a URL without retyping the rest.**
+
+A browser extension for Chrome, Edge and Firefox that splits the current tab's URL into its parts,<br>
+so you can copy, edit, insert, reorder or delete one of them.
 
 [![CI](https://github.com/alvarotroya/scalpel/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarotroya/scalpel/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/alvarotroya/scalpel)](LICENSE)
@@ -8,144 +17,348 @@
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/<id>)](https://chromewebstore.google.com/detail/<id>)
 -->
 
-A browser extension for Chrome, Edge and Firefox that splits the current tab's URL into its parts, so you can copy, edit, insert, reorder or delete one part without retyping the rest.
+[Try it](https://alvarotroya.github.io/scalpel/) · [Install](#install) · [Usage](#quick-start) · [Contributing](#contributing)
 
-![Changing a parameter, picking a date and deleting a path segment in the Scalpel popup](docs/media/demo.gif)
+<img src="docs/media/demo.gif" width="880" alt="The Scalpel popup: changing the sort parameter, picking a date in the calendar and deleting a path segment">
 
 [![Try it in your browser](https://img.shields.io/badge/Try_it-in_your_browser-8839ef?style=for-the-badge)](https://alvarotroya.github.io/scalpel/)
-[![Install: load unpacked](https://img.shields.io/badge/Install-load_unpacked-1e66f5?style=for-the-badge)](#install-from-source)
+[![Install: load unpacked](https://img.shields.io/badge/Install-load_unpacked-1e66f5?style=for-the-badge)](#install)
 <!-- Once the listings are live:
 [![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-install-1e66f5?style=for-the-badge)](https://chromewebstore.google.com/detail/<id>)
 [![Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-install-ff7139?style=for-the-badge)](https://addons.mozilla.org/firefox/addon/<slug>/)
 -->
 
-It has no runtime dependencies beyond a vendored date picker.
+</div>
+
+## What it is
+
+Scalpel is for anyone who edits URLs by hand: developers and QA testers who
+change a query parameter, swap an id in a path, step through dates in a
+report URL or read the token in a callback. The address bar shows a URL as one
+long string; Scalpel shows it as parts, one row each, and every edit navigates
+the tab straight away. It has no account, no server and no tracking.
+
+## Contents
+
+- [Features](#features)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Reference](#reference)
+- [FAQ](#faq)
+- [Privacy and permissions](#privacy-and-permissions)
+- [Contributing](#contributing)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
 
 ## Features
 
-- **One line, coloured by part.** The popup shows the URL with the host, path
-  segments, query keys, query values and fragment each in its own colour.
-  When the fragment is a single-page-app route (`#/users/42?tab=x` or
-  `#!/…`), its path segments and parameters are split out as well.
-- **Rows for every part.** Below the line, the host, each path segment and
-  each query or fragment parameter get their own row with Copy, Copy URL
-  until here, Edit, Trim URL after here and Delete buttons where they
-  apply. Rows can be reordered by drag and drop, and hovering the gap
-  between two rows shows an *Insert here* button. *Add segment* and *Add parameter*
-  append new parts.
-- **Edit in place.** Editing a part opens a text input with the part's
-  decoded text. Enter navigates the tab to the new URL; Escape cancels. The
-  URL bar also has Copy URL and Edit full URL buttons.
-- **Exact round trips.** Parts you do not touch keep their original bytes:
-  `%20` stays `%20`, `a,b` stays `a,b`, a bare `debug` stays bare, and a
-  trailing slash is kept.
-- **Configurable clicks.** By default a single click copies a part, a double
-  click edits it and a triple click edits the full URL. Each click can be set
-  to copy, edit, edit full URL or nothing.
-- **Hover tray.** Hovering or focusing a part shows its actions in a
-  labelled menu (default), as a row of icons, or not at all.
-- **Keyboard.** Left/Right, Home and End move between parts; Enter or Space
-  edits; Backspace or Delete removes; Ctrl/Cmd+C copies the active part.
-- **Date picker.** Query values that are ISO dates (`2026-12-16`) or ISO
-  datetimes (`2026-12-16T09:30:00Z`) get a calendar button. The picker has a
-  calendar, a time field for datetimes and quick choices such as Today,
-  +7 days or Now. The value's format and timezone suffix are kept.
-- **Decoded values.** The menu offers *Copy decoded* when a value is
-  percent-encoded, base64, JSON, a JWT or a nested URL.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Every part on its own row</h3>
+      <p>Host, path segments, query parameters and fragment, each with Copy,
+      Copy URL until here, Edit, Trim URL after here and Delete.</p>
+    </td>
+    <td width="50%"><img src="store/screenshots/1-parts.png" alt="The popup with a row for the host, each path segment and each query parameter"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>A calendar for dates</h3>
+      <p>ISO dates and datetimes get a calendar with quick choices such as
+      Today, +7 days or 1 hour ago. The value keeps its format and timezone
+      suffix.</p>
+    </td>
+    <td width="50%"><img src="store/screenshots/2-date-picker.png" alt="The date picker open on a from= parameter"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Decoded values</h3>
+      <p><em>Copy decoded</em> reads percent-encoding, base64, JSON, JWTs and
+      nested URLs, so a token or a redirect target is one click away.</p>
+    </td>
+    <td width="50%"><img src="store/screenshots/3-copy-decoded.png" alt="The part menu on a JWT value, with Copy decoded highlighted"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Single-page-app routes</h3>
+      <p>A fragment such as <code>#/projects/42/issues?status=open</code> gets
+      its own path and parameter rows, edited like the real ones.</p>
+    </td>
+    <td width="50%"><img src="store/screenshots/4-spa-route.png" alt="The popup on a URL with a hash route, showing fragment path and fragment parameter rows"></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Themes and click actions</h3>
+      <p>Nine themes plus System, custom CSS, and a choice of what a single,
+      double or triple click on a part does.</p>
+    </td>
+    <td width="50%"><img src="store/screenshots/5-settings.png" alt="The settings page with the theme picker"></td>
+  </tr>
+</table>
+
+Also:
+
+- **Untouched bytes stay as they are.** `%20` stays `%20`, `a,b` stays `a,b`,
+  a bare `debug` stays bare, and a trailing slash is kept.
+- **Insert and reorder.** *Add segment* and *Add parameter* append a part;
+  hovering the gap between two rows shows *Insert here*; the grip on the left
+  of a row drags it to a new place.
+- **Whole URL.** Copy URL and Edit full URL sit next to the bar.
 - **Read-only pages.** On pages extensions may not navigate (`chrome://`,
-  `about:`, `view-source:`, `devtools:`, `edge:`, `moz-extension:` and
-  similar), the URL is shown and can be copied, but editing is disabled and
-  a notice says why.
-- **Themes.** Nine themes: Graphite (default), Midnight, Catppuccin Mocha,
-  Tokyo Night, Dracula, Nord, Gruvbox Dark, Paper and Catppuccin Latte, plus
-  *System*, which follows the operating system (Paper when light, Graphite
-  when dark). A Custom CSS box applies your own CSS after the theme.
-- **Shortcut.** Ctrl+Shift+U (Cmd+Shift+U on macOS) opens the popup. Change
-  it at `chrome://extensions/shortcuts` or in Firefox's add-on shortcut
-  settings.
+  `about:`, `view-source:` and similar) every part can still be copied.
 
-Settings are on the options page: right-click the toolbar icon and choose
-**Options**. Every control saves when it changes; there is no Save button.
-
-## Install from source
+## Install
 
 The extension is not yet in the Chrome Web Store or on addons.mozilla.org.
-Build it from a clone of this repository (Node.js 22 or newer and pnpm, see
-[Development](#development)):
+
+<details>
+<summary><strong>From a GitHub release</strong> (Chrome and Edge)</summary>
+
+1. Download `scalpel-<version>-chrome.zip` from the
+   [latest release](https://github.com/alvarotroya/scalpel/releases/latest)
+   and unzip it. `SHA256SUMS` lists the checksums, and each zip has a build
+   provenance attestation
+   (`gh attestation verify <zip> -R alvarotroya/scalpel`).
+2. Open `chrome://extensions/` (or `edge://extensions/`) and turn on
+   **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+4. Pin **Scalpel** to the toolbar.
+
+Firefox only keeps signed add-ons, so until the AMO listing exists the
+Firefox zip can only be loaded as a temporary add-on (see *From source*).
+
+</details>
+
+<details>
+<summary><strong>From source</strong> (Chrome, Edge and Firefox)</summary>
+
+You need Node.js (the version in `.nvmrc`) and pnpm (`corepack enable`
+provides the version in `package.json`).
 
 ```sh
+git clone https://github.com/alvarotroya/scalpel.git
+cd scalpel
 pnpm install
 pnpm build           # Chrome and Edge: .output/chrome-mv3
 pnpm build:firefox   # Firefox: .output/firefox-mv3
 ```
 
-### Chrome and Edge
+- **Chrome and Edge:** open `chrome://extensions/`, turn on **Developer
+  mode**, click **Load unpacked** and select `.output/chrome-mv3`.
+- **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load
+  Temporary Add-on…** and select `.output/firefox-mv3/manifest.json`. Firefox
+  removes it when it closes.
 
-1. Open `chrome://extensions/` (or `edge://extensions/`).
-2. Turn on **Developer mode**.
-3. Click **Load unpacked** and select `.output/chrome-mv3`.
-4. Pin **Scalpel** to the toolbar.
+</details>
 
-### Firefox
+## Quick start
 
-Firefox only keeps signed add-ons installed, so a local build is loaded as a
-temporary add-on and removed when Firefox closes.
+Open any web page and press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>
+(<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> on macOS), or click the toolbar
+icon. Take this URL as an example:
 
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…** and select
-   `.output/firefox-mv3/manifest.json`.
+```
+https://shop.example.com/eu/catalog/shoes?sort=price_desc&from=2026-07-01&token=eyJhbGciOi…
+```
 
-## Development
+1. **Change a parameter.** Double-click `price_desc`, type `rating` and press
+   <kbd>Enter</kbd>. The tab loads `…?sort=rating&…`. <kbd>Escape</kbd>
+   cancels instead.
+2. **Pick a date.** Click the calendar button next to `from = 2026-07-01` and
+   click another day, or choose *+7 days*. The tab loads the new date.
+3. **Read a token.** Hover the `token` value and choose *Copy decoded*. The
+   clipboard holds the JWT's header and payload as formatted JSON.
+4. **Drop a part.** Click the trash button on the `eu` row. The tab loads
+   `https://shop.example.com/catalog/shoes?…`.
 
-Requirements: Node.js (the version in `.nvmrc`) and pnpm (the version in
-`package.json`'s `packageManager`; `corepack enable` provides it).
+A single click on a part copies it. The shortcut and the click actions can be
+changed; see [Reference](#reference).
+
+## Reference
+
+<details>
+<summary><strong>Actions</strong></summary>
+
+| Action | Where | What it does |
+| --- | --- | --- |
+| Copy | every part | Copies the part as it is in the URL, escapes kept. |
+| Copy decoded | part menu, when the value decodes | Copies the decoded value: percent, base64, JSON, JWT or nested URL. |
+| Copy URL until here | path, query and fragment parts | Copies the URL up to the end of this part. |
+| Edit | every part except scheme, port and user info | Replaces the part with an input; <kbd>Enter</kbd> navigates, <kbd>Escape</kbd> cancels. |
+| Trim URL after here | path, query and fragment parts | Navigates to the URL up to the end of this part. |
+| Delete | path segments and parameters | Removes the part and navigates. |
+| Add segment / Add parameter | below the path and query rows | Appends a part and opens it for editing. |
+| Insert here | the gap between two rows | Inserts a part at that place. |
+| Drag | the grip at the left of a row | Moves a path segment or query parameter. |
+| Copy URL / Edit full URL | next to the bar | The whole URL. |
+
+</details>
+
+<details>
+<summary><strong>Mouse and keyboard</strong></summary>
+
+| Input | Default |
+| --- | --- |
+| Single click on a part | Copy |
+| Double click | Edit the part |
+| Triple click | Edit the full URL |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Move between parts in the bar |
+| <kbd>Enter</kbd> or <kbd>Space</kbd> | Edit the focused part |
+| <kbd>Backspace</kbd> or <kbd>Delete</kbd> | Delete the focused part |
+| <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>C</kbd> | Copy the focused part |
+
+Each click count can be set to Copy, Edit, Edit full URL or Do nothing.
+
+</details>
+
+<details>
+<summary><strong>Settings</strong></summary>
+
+Right-click the toolbar icon and choose **Options**, or click ⚙ in the popup.
+Every control saves when it changes.
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| Theme | System or one of nine themes | Graphite |
+| Hover tray | Menu (labelled list), Icons, Off | Menu |
+| Click actions | Copy, Edit, Edit full URL or Do nothing, per click count | Copy / Edit / Edit full URL |
+| Spacer height | 4–24 px | 8 px |
+| Reveal delay | 0–1000 ms before *Insert here* appears | 280 ms |
+| Custom CSS | up to 6000 characters, applied after the theme | empty |
+
+Settings are kept in the browser's synced extension storage, or on the device
+when sync is not available.
+
+</details>
+
+<details>
+<summary><strong>Themes</strong></summary>
+
+| Dark | Light | Automatic |
+| --- | --- | --- |
+| Graphite, Midnight, Catppuccin Mocha, Tokyo Night, Dracula, Nord, Gruvbox Dark | Paper, Catppuccin Latte | System: Paper when the OS is light, Graphite when dark |
+
+Custom CSS can override any colour variable, for example
+`:root { --mauve: hotpink; }`. The settings page lists the variables.
+
+</details>
+
+## FAQ
+
+<details>
+<summary><strong>Why can't I edit a <code>chrome://</code> or <code>about:</code> page?</strong></summary>
+
+Browsers do not let extensions navigate to or from their own pages. Scalpel
+still shows those URLs and lets you copy any part.
+
+</details>
+
+<details>
+<summary><strong>Does Scalpel change parts I did not edit?</strong></summary>
+
+No. It keeps the original text of every part and re-encodes only the one you
+changed, so `%20`, commas and bare flags stay as they were.
+
+</details>
+
+<details>
+<summary><strong>The shortcut does nothing.</strong></summary>
+
+Another extension may already use it. Set a different one at
+`chrome://extensions/shortcuts` (Chrome and Edge) or in Firefox under
+**Add-ons → ⚙ → Manage Extension Shortcuts**. The settings page links there.
+
+</details>
+
+<details>
+<summary><strong>Does it work on Firefox for Android?</strong></summary>
+
+The popup has a layout for narrow screens, and the Firefox build sets the
+minimum version Android needs. It is not on AMO yet.
+
+</details>
+
+## Privacy and permissions
+
+Scalpel collects nothing and makes no network requests. It asks for two
+permissions, neither of which shows an install warning:
+
+| Permission | Why |
+| --- | --- |
+| `activeTab` | Read the URL of the tab you open the popup on, and navigate that tab after an edit. Granted only when you click the toolbar icon or press the shortcut. |
+| `storage` | Keep your settings. |
+
+The full policy is in [PRIVACY.md](PRIVACY.md) and
+[on the web](https://alvarotroya.github.io/scalpel/privacy.html).
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Issues labelled
+[good first issue](https://github.com/alvarotroya/scalpel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+are a good place to start.
 
 ```sh
 pnpm install
 pnpm dev             # Chrome with the extension loaded, reloading on change
-pnpm dev:firefox     # the same in Firefox
-pnpm typecheck       # tsc --noEmit
-pnpm lint            # Biome
-pnpm test            # unit tests (Vitest)
-pnpm test:e2e        # end-to-end tests (Playwright, Chromium)
-pnpm zip             # .output/scalpel-<version>-chrome.zip
-pnpm zip:firefox     # the Firefox zip and the sources zip for AMO
-pnpm dev:demo        # the GitHub Pages demo, served locally
-pnpm media           # store screenshots, README GIF, social preview (needs ffmpeg)
+pnpm typecheck && pnpm lint && pnpm test
+pnpm exec playwright install chromium && pnpm test:e2e
 ```
 
-Run `pnpm exec playwright install chromium` once before the end-to-end tests.
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
-[docs/architecture.md](docs/architecture.md) for how the code is organised.
+The extension is built with WXT and strict TypeScript, with no UI framework.
+Pure logic (the URL model, tokens, decoding, dates) lives in `src/core/` and
+may not touch browser APIs; `src/browser/` wraps the tab and storage APIs;
+`entrypoints/popup/` and `entrypoints/options/` are the two pages. Playwright
+tests in `tests/e2e/` drive the real extension and define its behaviour.
 
-## Project layout
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
+[docs/architecture.md](docs/architecture.md) for the module layout.
+
+<details>
+<summary><strong>All scripts</strong></summary>
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` / `pnpm dev:firefox` | Browser with the extension loaded, reloading on change |
+| `pnpm build` / `pnpm build:firefox` | Build into `.output/<browser>-mv3` |
+| `pnpm zip` / `pnpm zip:firefox` | Store zips; Firefox also gets the sources zip |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm lint` | Biome |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm test:e2e` | End-to-end tests (Playwright, Chromium) |
+| `pnpm dev:demo` | The GitHub Pages demo, served locally |
+| `pnpm media` | Store screenshots, README GIF and social preview (needs ffmpeg) |
+
+</details>
+
+<details>
+<summary><strong>Project layout</strong></summary>
 
 | Path | Contents |
 | --- | --- |
-| `wxt.config.ts` | Build config and manifest: permissions, keyboard command, Firefox add-on id |
+| `wxt.config.ts` | Build config and manifest |
 | `entrypoints/popup/` | The popup: URL bar, rows, tray, editing, date picker |
 | `entrypoints/options/` | The settings page |
-| `src/core/` | Pure logic: URL model, tokens, value decoding, dates, edit decisions, settings normalisation |
-| `src/browser/` | Adapters for the browser's tab and storage APIs |
-| `src/ui/` | Themes, icons, look and styles shared by both pages |
+| `src/core/` | Pure logic: URL model, tokens, value decoding, dates, edit decisions, settings |
+| `src/browser/` | Tab and storage adapters |
+| `src/ui/` | Themes, icons and styles shared by both pages |
 | `public/icon/` | Extension icons (generated by `tools/make-icons.sh`) |
-| `vendor/cally/` | The Cally date picker, unmodified, with its licences |
-| `tests/unit/` | Unit tests (Vitest) |
-| `tests/e2e/` | End-to-end tests (Playwright) |
-| `demo/` | The GitHub Pages demo: the real popup with a fake browser around it |
+| `vendor/cally/` | The Cally date picker, unmodified |
+| `tests/unit/`, `tests/e2e/` | Vitest and Playwright tests |
+| `demo/` | The GitHub Pages demo |
 | `store/` | Store listing text and screenshots |
-| `docs/` | Architecture notes and screenshots; not shipped |
+| `docs/` | Architecture notes and media; not shipped |
 
-## Permissions and privacy
+</details>
 
-- `activeTab` lets the extension read and change the URL of the current tab,
-  and only after you click the toolbar icon or press the shortcut.
-- `storage` saves your settings.
+## Acknowledgements
 
-Neither permission shows an install warning. The extension reads the URL on
-your device and sends nothing anywhere. See [PRIVACY.md](PRIVACY.md).
+- [Cally](https://github.com/WickyNilliams/cally) by Nick Williams, the date
+  picker web component (MIT), which bundles
+  [Atomico](https://github.com/atomicojs/atomico) (MIT).
+- [Lucide](https://lucide.dev) for the icons (ISC).
+
+Their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-[MIT](LICENSE). Third-party components and their licences are listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE).
