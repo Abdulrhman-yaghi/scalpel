@@ -171,6 +171,14 @@ byId('omnibox-form').addEventListener('submit', (e) => {
   log(`opened ${tabUrl}`);
   openPopup();
 });
+// `?media=store` or `?media=social` lays the page out for `pnpm media`;
+// `?sample=N` opens the Nth sample.
+const params = new URLSearchParams(location.search);
+const media = params.get('media');
+if (media) document.body.dataset.media = media;
+const picked = SAMPLES[Number(params.get('sample'))];
+if (picked) tabUrl = picked.url;
+
 renderSamples();
 showTab();
 openPopup();

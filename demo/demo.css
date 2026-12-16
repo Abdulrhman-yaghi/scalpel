@@ -142,3 +142,45 @@ button[aria-pressed="true"] {
   flex: 1;
   border: 0;
 }
+
+/* Layouts for `pnpm media` (store screenshots, social preview, demo GIF). */
+.media-title {
+  display: none;
+}
+body[data-media] {
+  max-width: none;
+  min-height: 100vh;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 40px 0 0;
+  background: linear-gradient(160deg, #cba6f7 0%, #89b4fa 100%);
+}
+body[data-media] .intro,
+body[data-media] main > section:not(.browser) {
+  display: none;
+}
+body[data-media] .browser {
+  width: 880px;
+  margin: 0 auto;
+  box-shadow: 0 24px 60px rgb(17 17 27 / 0.35);
+}
+body[data-media] .options {
+  inset: 40px 120px;
+}
+body[data-media="social"] {
+  padding-top: 32px;
+}
+body[data-media="social"] .media-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24px;
+  color: #11111b;
+}
+body[data-media="social"] .media-title strong {
+  font-size: 56px;
+  line-height: 1.1;
+}
+body[data-media="social"] .media-title span {
+  font-size: 24px;
+}

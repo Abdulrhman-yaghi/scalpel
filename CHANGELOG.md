@@ -14,6 +14,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- `pnpm media` writes the store screenshots, the README GIF and the social
+  preview with Playwright.
 - A live demo on GitHub Pages that runs the real popup and settings page
   with a simulated browser, and the privacy policy as a web page.
 - End-to-end tests (Playwright, Chromium) that load the real extension and

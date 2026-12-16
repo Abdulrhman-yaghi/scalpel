@@ -101,6 +101,7 @@ pnpm test:e2e        # end-to-end tests (Playwright, Chromium)
 pnpm zip             # .output/scalpel-<version>-chrome.zip
 pnpm zip:firefox     # the Firefox zip and the sources zip for AMO
 pnpm dev:demo        # the GitHub Pages demo, served locally
+pnpm media           # store screenshots, README GIF, social preview (needs ffmpeg)
 ```
 
 Run `pnpm exec playwright install chromium` once before the end-to-end tests.
