@@ -570,9 +570,106 @@ input.full-url-input {
   min-width: 260px;
   background: var(--mantle);
   border: 1px solid var(--surface1);
-  border-radius: 10px;
-  padding: 8px;
+  border-radius: 12px;
+  padding: 10px;
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+/* Grafana-split layout: named ranges on the left, absolute + calendar
+   on the right. The popover sticks to this width (~440 px) so the
+   calendar fits without squeezing. */
+.date-popover.gf-pop {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  width: 440px;
+  padding: 12px;
+}
+.gf-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--surface0);
+  padding-right: 10px;
+}
+.gf-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.gf-lb {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 2px 2px 6px;
+}
+.gf-range {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--ui-font);
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  transition: background 0.1s, color 0.1s;
+}
+.gf-range:hover {
+  background: var(--surface0);
+  color: var(--mauve);
+}
+.gf-range:focus-visible {
+  outline: 2px solid var(--mauve);
+  outline-offset: 1px;
+}
+.gf-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.gf-fields:has(.gf-time) { grid-template-columns: 1.3fr 1fr; }
+.gf-field {
+  background: var(--surface0);
+  border: 1px solid var(--surface1);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gf-field-lb {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gf-field input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--mono-font);
+  font-size: 12px;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+.gf-field:focus-within {
+  border-color: var(--mauve);
+}
+.gf-preview {
+  padding: 4px 2px 0;
+  font-family: var(--ui-font);
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  min-height: 16px;
+  border-top: 1px solid var(--surface0);
+  padding-top: 8px;
+  margin-top: 2px;
 }
 .date-popover calendar-date {
   display: block;

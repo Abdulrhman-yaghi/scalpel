@@ -567,16 +567,13 @@ function makeDateButton(t, kind) {
   const b = el('button', 'prow-datebtn');
   b.type = 'button';
   b.innerHTML = ICON.calendar;
-  const label = kind === 'datetime' ? 'Date & time value' : 'Pick a date';
+  const label = kind === 'datetime' ? 'Pick a date & time' : 'Pick a date';
   b.setAttribute('aria-label', label);
   b.title = label;
-  // The picker only opens for a date-only value (Cally has no time picker).
-  // The chip stays visible on datetime values too, as a hint that this is a
-  // date, but a click just opens the regular text editor on the value.
   b.addEventListener('click', e => {
     e.stopPropagation();
     activeId = t.id;
-    editPart(t.id, 'params', { openPicker: kind === 'date' });
+    editPart(t.id, 'params', { openPicker: true });
   });
   return b;
 }
@@ -846,64 +843,21 @@ function editPart(id, containerId = 'url-line', opts = {}) {
   input.focus();
   if (input.type === 'text') input.select();
 
-  // Cally popover for date values: appended to #app, absolutely positioned
-  // under the input. Picking a date sets the input value and commits
-  // immediately (that was the user's intent); Escape dismisses the whole
-  // edit as before.
+  // The Grafana-split popover: named ranges down the left, absolute
+  // date + time fields on the right with a calendar underneath. Each
+  // named range resolves to ONE datetime (not a range); the popover
+  // never assumes we have a from/to pair. Commit on any pick; Escape
+  // on the main input dismisses as before.
   let popover = null;
-  if (dateInfo?.kind === 'date' && openPicker) {
-    popover = el('div', 'date-popover');
-    const iso = (d) => d.toISOString().slice(0, 10);
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const add = (days) => { const d = new Date(today); d.setUTCDate(d.getUTCDate() + days); return iso(d); };
-    const quick = [
-      { label: 'Yesterday', v: add(-1) },
-      { label: 'Today', v: add(0) },
-      { label: 'Tomorrow', v: add(1) },
-      { label: '+7d', v: add(7) },
-      { label: '+30d', v: add(30) },
-    ];
-    popover.innerHTML =
-      `<div class="date-quick">` +
-        quick.map(q => `<button type="button" class="date-quick-btn" data-value="${q.v}">${q.label}</button>`).join('') +
-      `</div>` +
-      `<calendar-date value="${t.text}">` +
-        `<svg aria-label="Previous" slot="previous" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>` +
-        `<svg aria-label="Next" slot="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>` +
-        `<calendar-month></calendar-month>` +
-      `</calendar-date>` +
-      `<div class="date-preview" aria-live="polite"></div>`;
+  if (dateInfo && openPicker) {
+    popover = buildDateTimePopover(input, t, dateInfo, () => finish(true));
     $('app').append(popover);
-    const preview = popover.querySelector('.date-preview');
-    const paintPreview = (isoStr) => {
-      const [y, m, day] = isoStr.split('-').map(Number);
-      if (!y || !m || !day) { preview.textContent = ''; return; }
-      const d = new Date(Date.UTC(y, m - 1, day));
-      const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()];
-      const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1];
-      const diff = Math.round((d - today) / 86400000);
-      const rel = diff === 0 ? 'today'
-        : diff === 1 ? 'tomorrow'
-        : diff === -1 ? 'yesterday'
-        : diff > 0 ? `in ${diff} days`
-        : `${-diff} days ago`;
-      preview.textContent = `${wd}, ${day} ${mo} ${y} · ${rel}`;
-    };
-    paintPreview(t.text);
-    popover.querySelectorAll('.date-quick-btn').forEach(btn => {
-      btn.addEventListener('mousedown', e => e.preventDefault());
-      btn.addEventListener('click', () => {
-        const v = btn.dataset.value;
-        input.value = v;
-        finish(true);
-      });
-    });
     const anchor = input.getBoundingClientRect();
     const appRect = $('app').getBoundingClientRect();
     popover.style.left = `${Math.round(anchor.left - appRect.left)}px`;
-    // Flip above the input when there is room; otherwise fall through to
-    // below (which grows the popup until it is visible).
+    // Flip above when there is room; otherwise sit below. Flight-sized
+    // layouts (~340 px tall) usually fit above when the row is low in
+    // the popup, and growing the page is OK when they don't.
     requestAnimationFrame(() => {
       if (!popover) return;
       const popH = popover.offsetHeight;
@@ -915,14 +869,6 @@ function editPart(id, containerId = 'url-line', opts = {}) {
         ? anchor.top - appRect.top - popH - 6
         : anchor.bottom - appRect.top + 6;
       popover.style.top = `${Math.round(top)}px`;
-    });
-    const cal = popover.querySelector('calendar-date');
-    cal.addEventListener('focusday', e => paintPreview(iso(e.detail)));
-    cal.addEventListener('change', e => {
-      const picked = e.target.value;
-      if (!picked) return;
-      input.value = picked;
-      finish(true);
     });
   }
   const closePopover = () => { if (popover) { popover.remove(); popover = null; } };
@@ -1000,6 +946,242 @@ function editPart(id, containerId = 'url-line', opts = {}) {
 /** One-click dispatch. `action` is a Clicks member; callers pass the token
  *  under the click and the id of the container the click was in, so Edit
  *  stays on whichever side (bar or list) the user acted from. */
+// --- Date / datetime popover ---
+//
+// The Grafana-split picker: named ranges on the left, absolute date +
+// time fields + a calendar on the right. Each named range resolves to
+// ONE datetime (single-point vocabulary like "5 min ago"), not a span,
+// so the popover works for a lone timestamp URL param.
+
+/**
+ * Split an ISO-ish string into {date, time}: `2026-07-15T13:30:00Z` →
+ * {date: '2026-07-15', time: '13:30:00'}, with time empty for a bare date.
+ * The tz suffix stays on `dateInfo.tz` and is not part of either half.
+ */
+function splitDateTime(text, kind) {
+  if (kind === 'date') return { date: text, time: '' };
+  const [date, rest] = text.split('T');
+  const time = (rest || '').replace(/(Z|[+-]\d{2}:?\d{2})$/, '');
+  return { date: date || '', time };
+}
+
+/** Pad a number to two digits: 5 -> '05', 12 -> '12'. */
+const pad2 = n => String(n).padStart(2, '0');
+
+/** `now` in the given tz suffix, formatted as the original text was.
+ *  For 'Z' or '' or UTC-fixed, return UTC. For `+HH:MM` / `-HH:MM`,
+ *  shift the clock so the local-time digits match that offset. */
+function nowInTz(tzSuffix) {
+  const now = new Date();
+  if (!tzSuffix || tzSuffix === 'Z') return now;
+  const m = /^([+-])(\d{2}):?(\d{2})$/.exec(tzSuffix);
+  if (!m) return now;
+  const sign = m[1] === '+' ? 1 : -1;
+  const offsetMinutes = sign * (Number(m[2]) * 60 + Number(m[3]));
+  return new Date(now.getTime() + offsetMinutes * 60 * 1000);
+}
+
+/** The ISO wall-clock string of a Date, in the form the URL used. */
+function formatDate(d) {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+function formatTime(d, seconds = true) {
+  const base = `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+  return seconds ? `${base}:${pad2(d.getUTCSeconds())}` : base;
+}
+
+/**
+ * The named ranges down the left column. Each entry is a label and a
+ * function that returns the final string to commit to the URL (same
+ * shape the value already has: date-only or datetime+tz).
+ */
+function quickRangesFor(dateInfo) {
+  const kind = dateInfo.kind;
+  if (kind === 'date') {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const shift = (days) => {
+      const d = new Date(today);
+      d.setUTCDate(d.getUTCDate() + days);
+      return formatDate(d);
+    };
+    const startOfWeek = () => {
+      const d = new Date(today);
+      const dow = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() - (dow - 1));
+      return formatDate(d);
+    };
+    const endOfMonth = () => {
+      const d = new Date(today);
+      d.setUTCMonth(d.getUTCMonth() + 1, 0);
+      return formatDate(d);
+    };
+    return [
+      { label: 'Today', value: () => shift(0) },
+      { label: 'Yesterday', value: () => shift(-1) },
+      { label: 'Tomorrow', value: () => shift(1) },
+      { label: '+7 days', value: () => shift(7) },
+      { label: '+30 days', value: () => shift(30) },
+      { label: 'Start of week', value: startOfWeek },
+      { label: 'End of month', value: endOfMonth },
+    ];
+  }
+  // datetime: shift relative to now, emit date+time+tz.
+  const tz = dateInfo.tz || '';
+  const hasSeconds = /^\d{2}:\d{2}:\d{2}/.test(dateInfo.time);
+  const build = (minutesBack, hour, minute, second) => () => {
+    const d = nowInTz(tz);
+    if (minutesBack != null) d.setUTCMinutes(d.getUTCMinutes() - minutesBack);
+    if (hour != null) { d.setUTCHours(hour, minute || 0, second || 0, 0); }
+    return `${formatDate(d)}T${formatTime(d, hasSeconds)}${tz}`;
+  };
+  return [
+    { label: 'Now', value: build(0) },
+    { label: '5 min ago', value: build(5) },
+    { label: '15 min ago', value: build(15) },
+    { label: '1 hour ago', value: build(60) },
+    { label: '24 hours ago', value: build(60 * 24) },
+    { label: '7 days ago', value: build(60 * 24 * 7) },
+    { label: '30 days ago', value: build(60 * 24 * 30) },
+    { label: 'Start of day', value: build(null, 0, 0, 0) },
+  ];
+}
+
+/**
+ * Build the popover node. `onPick` is called after the input's value
+ * has been set to a commit-ready string; it should run the parent
+ * edit's finish(true).
+ */
+function buildDateTimePopover(input, token, dateInfo, onPick) {
+  const popover = el('div', 'date-popover gf-pop');
+  const kind = dateInfo.kind;
+  const ranges = quickRangesFor(dateInfo);
+  const { date: initDate, time: initTime } = splitDateTime(token.text, kind);
+  const chev = (dir) =>
+    `<svg aria-label="${dir}" slot="${dir === 'Previous' ? 'previous' : 'next'}" viewBox="0 0 24 24" ` +
+    `fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` +
+    `<path d="${dir === 'Previous' ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6'}"/></svg>`;
+  popover.innerHTML =
+    `<div class="gf-left">` +
+      `<div class="gf-lb">Quick</div>` +
+      ranges.map((r, i) =>
+        `<button type="button" class="gf-range" data-index="${i}">${r.label}</button>`,
+      ).join('') +
+    `</div>` +
+    `<div class="gf-right">` +
+      `<div class="gf-lb">Absolute</div>` +
+      `<div class="gf-fields">` +
+        `<label class="gf-field">` +
+          `<span class="gf-field-lb">Date</span>` +
+          `<input class="gf-date" type="text" inputmode="numeric" autocomplete="off" value="${initDate}" placeholder="YYYY-MM-DD">` +
+        `</label>` +
+        (kind === 'datetime'
+          ? `<label class="gf-field">` +
+              `<span class="gf-field-lb">Time${dateInfo.tz ? ' &middot; ' + dateInfo.tz : ''}</span>` +
+              `<input class="gf-time" type="text" inputmode="numeric" autocomplete="off" value="${initTime}" placeholder="HH:MM">` +
+            `</label>`
+          : '') +
+      `</div>` +
+      `<calendar-date value="${initDate}">` +
+        chev('Previous') + chev('Next') +
+        `<calendar-month></calendar-month>` +
+      `</calendar-date>` +
+      `<div class="gf-preview" aria-live="polite"></div>` +
+    `</div>`;
+
+  const dateField = popover.querySelector('.gf-date');
+  const timeField = popover.querySelector('.gf-time');
+  const cal = popover.querySelector('calendar-date');
+  const preview = popover.querySelector('.gf-preview');
+
+  // mousedown preventDefault keeps the parent input from losing focus
+  // when the user clicks anywhere in the popover (blur would finish the
+  // edit as a cancel).
+  popover.addEventListener('mousedown', e => {
+    if (e.target.tagName !== 'INPUT') e.preventDefault();
+  });
+
+  const paintPreview = () => {
+    const d = dateField.value;
+    if (!d) { preview.textContent = ''; return; }
+    const [y, m, day] = d.split('-').map(Number);
+    if (!y || !m || !day) { preview.textContent = ''; return; }
+    const date = new Date(Date.UTC(y, m - 1, day));
+    const wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][date.getUTCDay()];
+    const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1];
+    const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+    const diff = Math.round((date - today) / 86400000);
+    const rel = diff === 0 ? 'today'
+      : diff === 1 ? 'tomorrow'
+      : diff === -1 ? 'yesterday'
+      : diff > 0 ? `in ${diff} days`
+      : `${-diff} days ago`;
+    const t = kind === 'datetime' && timeField?.value ? ` · ${timeField.value}` : '';
+    preview.textContent = `${wd}, ${day} ${mo} ${y}${t} · ${rel}`;
+  };
+  paintPreview();
+
+  const compose = () => {
+    const d = dateField.value.trim();
+    if (!d) return '';
+    if (kind === 'date') return d;
+    const t = (timeField?.value || '').trim();
+    return `${d}T${t}${dateInfo.tz || ''}`;
+  };
+  const commitNow = () => {
+    const v = compose();
+    if (!v) return;
+    input.value = v;
+    onPick();
+  };
+
+  // Quick range click: set input + close.
+  popover.querySelectorAll('.gf-range').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const i = Number(btn.dataset.index);
+      input.value = ranges[i].value();
+      onPick();
+    });
+  });
+
+  // Calendar interactions: focusday updates the Date field (and the
+  // preview); change (an actual click on a day) commits.
+  cal.addEventListener('focusday', e => {
+    const d = e.detail;
+    dateField.value = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    paintPreview();
+  });
+  cal.addEventListener('change', e => {
+    const picked = e.target.value;
+    if (!picked) return;
+    dateField.value = picked;
+    commitNow();
+  });
+
+  // Date / Time field edits: live preview; Enter commits. Only push into
+  // Cally when the field holds a complete ISO date; partial input (while
+  // the user is still typing) would throw or jump to an unrelated month.
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  dateField.addEventListener('input', () => {
+    if (ISO_DATE.test(dateField.value)) {
+      try { cal.value = dateField.value; } catch {}
+    }
+    paintPreview();
+  });
+  dateField.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commitNow(); }
+  });
+  if (timeField) {
+    timeField.addEventListener('input', paintPreview);
+    timeField.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); commitNow(); }
+    });
+  }
+
+  return popover;
+}
+
 function runClickAction(action, t, containerId) {
   if (action === 'none') return;
   if (action === 'copy') { copyPart(t, 'raw'); markActive(); return; }

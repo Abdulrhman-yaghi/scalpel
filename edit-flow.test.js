@@ -59,49 +59,12 @@ test('date changed commits the new date', () => {
   );
 });
 
-// The datetime-local widget output lacks the tz suffix, so pickerOpen: true
-// is the path where formatDateValue reattaches it. In text mode the user
-// types the whole value including the tz, so no reattachment is needed.
-test('datetime commit re-appends the Z suffix when the picker was open', () => {
-  assert.deepEqual(
-    decideEditOutcome({
-      go: true,
-      initialText: '2026-01-15T10:00Z',
-      inputText: '2026-01-15T11:00',
-      dateInfo: { kind: 'datetime', tz: 'Z' },
-      pickerOpen: true,
-    }),
-    { kind: 'commit', text: '2026-01-15T11:00Z' },
-  );
-});
-
-test('datetime commit preserves a numeric offset when the picker was open', () => {
-  assert.deepEqual(
-    decideEditOutcome({
-      go: true,
-      initialText: '2026-01-15T10:00+01:00',
-      inputText: '2026-01-15T11:00',
-      dateInfo: { kind: 'datetime', tz: '+01:00' },
-      pickerOpen: true,
-    }),
-    { kind: 'commit', text: '2026-01-15T11:00+01:00' },
-  );
-});
-
-test('datetime with no tz commits unadorned', () => {
-  assert.deepEqual(
-    decideEditOutcome({
-      go: true,
-      initialText: '2026-01-15T10:00',
-      inputText: '2026-01-15T11:00',
-      dateInfo: { kind: 'datetime', tz: '' },
-      pickerOpen: true,
-    }),
-    { kind: 'commit', text: '2026-01-15T11:00' },
-  );
-});
-
-test('text-mode datetime edit commits what the user typed, tz and all', () => {
+// Both the Grafana popover and text-mode edits now emit ready-to-commit
+// strings (the popover combines date + time + tz itself; text-mode
+// carries whatever the user typed). The old datetime-local flow where
+// the widget returned a value WITHOUT a tz and the committer re-attached
+// it is gone, so neither path mutates the input text now.
+test('datetime commit keeps the input text verbatim, tz and all', () => {
   assert.deepEqual(
     decideEditOutcome({
       go: true,
@@ -110,6 +73,19 @@ test('text-mode datetime edit commits what the user typed, tz and all', () => {
       dateInfo: { kind: 'datetime', tz: 'Z' },
     }),
     { kind: 'commit', text: '2026-01-15T11:00+02:00' },
+  );
+});
+
+test('datetime popover commit does not double-stamp the tz', () => {
+  assert.deepEqual(
+    decideEditOutcome({
+      go: true,
+      initialText: '2026-01-15T10:00Z',
+      inputText: '2026-01-15T11:00Z',
+      dateInfo: { kind: 'datetime', tz: 'Z' },
+      pickerOpen: true,
+    }),
+    { kind: 'commit', text: '2026-01-15T11:00Z' },
   );
 });
 

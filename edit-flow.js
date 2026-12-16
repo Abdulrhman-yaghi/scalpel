@@ -14,8 +14,6 @@
 // nothing happens - the editPart closure's `done` guard swallows the event.
 // That was the double-Enter bug fixed on 2026-12-16.
 
-import { formatDateValue } from './date-detect.js';
-
 /**
  * @param {Object} args
  * @param {boolean} args.go           Enter vs Escape/blur-cancel.
@@ -35,10 +33,9 @@ export function decideEditOutcome({ go, initialText, inputText, dateInfo, picker
   if (dateInfo && pickerOpen && inputText === '') {
     return { kind: 'keep-open', reason: 'empty-date' };
   }
-  // formatDateValue reattaches the original tz suffix for datetime-local
-  // widget output, which does not include it. Text-mode inputs carry the
-  // user's whole string already, so commit it verbatim.
-  const committed = (dateInfo && pickerOpen) ? formatDateValue(dateInfo, inputText) : inputText;
-  if (committed === initialText) return { kind: 'noop' };
-  return { kind: 'commit', text: committed };
+  // The Grafana popover now emits a ready-to-commit string (date, time
+  // and tz already combined), and plain text edits carry the whole
+  // value too. Commit verbatim; nothing is re-appended.
+  if (inputText === initialText) return { kind: 'noop' };
+  return { kind: 'commit', text: inputText };
 }
