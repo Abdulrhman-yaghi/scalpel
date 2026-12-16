@@ -100,6 +100,7 @@ pnpm test            # unit tests (Vitest)
 pnpm test:e2e        # end-to-end tests (Playwright, Chromium)
 pnpm zip             # .output/scalpel-<version>-chrome.zip
 pnpm zip:firefox     # the Firefox zip and the sources zip for AMO
+pnpm dev:demo        # the GitHub Pages demo, served locally
 ```
 
 Run `pnpm exec playwright install chromium` once before the end-to-end tests.
@@ -120,6 +121,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
 | `vendor/cally/` | The Cally date picker, unmodified, with its licences |
 | `tests/unit/` | Unit tests (Vitest) |
 | `tests/e2e/` | End-to-end tests (Playwright) |
+| `demo/` | The GitHub Pages demo: the real popup with a fake browser around it |
 | `store/` | Store listing text and screenshots |
 | `docs/` | Architecture notes and screenshots; not shipped |
 

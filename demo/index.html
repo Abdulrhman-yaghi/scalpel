@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scalpel demo</title>
+    <meta name="description" content="Try the Scalpel browser extension without installing it." />
+    <link rel="icon" href="../public/icon/32.png" />
+    <link rel="stylesheet" href="./demo.css" />
+  </head>
+  <body>
+    <header class="intro">
+      <h1>Scalpel</h1>
+      <p>
+        A browser extension that splits the current tab's URL into its parts, so you can copy, edit, insert, reorder or
+        delete one part without retyping the rest. This page runs the extension's real popup and settings page; only
+        the browser around them is simulated.
+      </p>
+      <p class="links">
+        <a href="https://github.com/alvarotroya/scalpel">Source and install instructions</a>
+        <a href="../privacy.html">Privacy policy</a>
+      </p>
+    </header>
+
+    <main>
+      <section aria-labelledby="samples-title">
+        <h2 id="samples-title">Pick a URL</h2>
+        <div id="samples" class="samples"></div>
+        <form id="omnibox-form" class="own-url">
+          <label for="omnibox-input">Or paste your own</label>
+          <input id="omnibox-input" type="url" placeholder="https://example.com/path?q=1" required />
+          <button type="submit">Open</button>
+        </form>
+      </section>
+
+      <section class="browser" aria-label="Simulated browser">
+        <div class="chrome-bar">
+          <div id="omnibox" class="omnibox" aria-label="Address bar of the simulated tab"></div>
+          <button id="reopen" type="button" class="ext-button" title="Reopen the popup">Scalpel</button>
+        </div>
+        <iframe id="popup-frame" title="Scalpel popup" allow="clipboard-write"></iframe>
+      </section>
+
+      <section aria-labelledby="log-title">
+        <h2 id="log-title">What the extension asked the browser</h2>
+        <ol id="log" class="log"></ol>
+      </section>
+    </main>
+
+    <div id="options" class="options" hidden>
+      <div class="options-head">
+        <span>Settings</span>
+        <button id="close-options" type="button">Close</button>
+      </div>
+      <iframe id="options-frame" title="Scalpel settings"></iframe>
+    </div>
+
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

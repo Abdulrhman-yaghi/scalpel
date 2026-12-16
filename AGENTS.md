@@ -143,6 +143,18 @@ on a tab with no readable URL Chromium would otherwise size the popup to the
 longest word. Narrower viewports (Firefox for Android, the demo on a phone) are
 handled by the media queries at the end of `src/ui/styles.css`.
 
+## Live demo
+
+`demo/` is the GitHub Pages site (`.github/workflows/pages.yml`, on every push
+to `main`). `demo/vite.config.ts` builds the real `entrypoints/popup` and
+`entrypoints/options` pages and puts `demo/stub.ts` before their scripts; the
+stub replaces `chrome` with the fake browser in `demo/demo.ts` (one tab,
+in-memory storage, a call log). `tools/build-pages.sh` adds a root redirect
+and renders `PRIVACY.md` to `privacy.html`. `pnpm dev:demo` serves it locally;
+CI's `build` job runs `pnpm build:demo` so a popup change cannot break it
+unnoticed. A new `chrome.*` call in the popup or options page needs a matching
+fake in `demo/demo.ts`.
+
 ## Maintaining this file
 
 Keep this file for knowledge useful to almost every agent session in this
