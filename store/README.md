@@ -53,4 +53,4 @@ Permission justifications:
 
 ## Screenshots
 
-`screenshots/`, 1280 × 800.
+`screenshots/`, 1280 × 800, written by `pnpm media` from the demo build.

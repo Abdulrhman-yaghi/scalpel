@@ -155,6 +155,15 @@ CI's `build` job runs `pnpm build:demo` so a popup change cannot break it
 unnoticed. A new `chrome.*` call in the popup or options page needs a matching
 fake in `demo/demo.ts`.
 
+## Media
+
+`pnpm media` (`tools/media.ts`) builds the demo, serves it with `vite
+preview` and uses Playwright to write `store/screenshots/*.png` (1280 × 800),
+`docs/media/social-preview.png` (1280 × 640) and `docs/media/demo.gif`
+(about 13 s, under 3 MB; needs ffmpeg). The demo's `?media=store|social` and
+`?sample=N` parameters set up those layouts. Run it by hand after a visible
+change and commit the outputs; CI does not run it.
+
 ## Maintaining this file
 
 Keep this file for knowledge useful to almost every agent session in this
