@@ -131,8 +131,9 @@ those pages the popup only offers Copy and shows a notice above the bar.
 
 `wxt.config.ts` builds both browsers as MV3 (`manifestVersion: 3`).
 `browser_specific_settings.gecko` (add-on id and `strict_min_version`) is what
-Firefox needs; the `manifest` function in `wxt.config.ts` adds it to the Firefox
-build only. Put any other browser-specific key there the same way.
+Firefox needs, together with `data_collection_permissions: { required: ['none'] }`
+(hence `strict_min_version` 140, and 142 on Android); the `manifest` function in
+`wxt.config.ts` adds them to the Firefox build only. Put any other browser-specific key there the same way.
 
 ## Popup size and narrow viewports
 
