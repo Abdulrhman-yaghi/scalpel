@@ -441,6 +441,10 @@ body {
 }
 
 /* --- Add row: the trailing + button on Path and Query sections --- */
+.prow-add-item {
+  display: flex;
+  flex-direction: column;
+}
 .prow-add {
   background: transparent;
   border: 1px dashed var(--surface1);

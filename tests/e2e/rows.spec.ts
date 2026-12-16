@@ -11,14 +11,14 @@ async function typeOver(popup: Page, label: string | RegExp, text: string) {
 test.describe('insert', () => {
   test('Add segment appends a path segment', async ({ openPopup, site }) => {
     const { popup, target } = await openPopup(`${site}/api?x=1`);
-    await popup.getByTestId('add-segment').click();
+    await popup.getByRole('button', { name: 'Add segment' }).click();
     await typeOver(popup, 'Edit path segment 2', 'v2');
     await expect(target).toHaveURL(`${site}/api/v2?x=1`);
   });
 
   test('Add parameter appends a query parameter', async ({ openPopup, site }) => {
     const { popup, target } = await openPopup(`${site}/api?x=1`);
-    await popup.getByTestId('add-parameter').click();
+    await popup.getByRole('button', { name: 'Add parameter' }).click();
     await typeOver(popup, 'Edit name of parameter 2', 'y');
     await expect(target).toHaveURL(`${site}/api?x=1&y=`);
   });
@@ -26,7 +26,7 @@ test.describe('insert', () => {
   test('an Add left as its placeholder changes nothing', async ({ openPopup, site }) => {
     const url = `${site}/api?x=1`;
     const { popup, target } = await openPopup(url);
-    await popup.getByTestId('add-segment').click();
+    await popup.getByRole('button', { name: 'Add segment' }).click();
     await popup.getByRole('textbox', { name: 'Edit path segment 2' }).press('Enter');
     await expect(rows(popup, 'row-seg')).toHaveCount(1);
     await expect(target).toHaveURL(url);

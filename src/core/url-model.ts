@@ -340,11 +340,17 @@ function reject(error: string): EditResult {
   return { ok: false, error };
 }
 
+export const OUT_OF_RANGE = 'Index out of range.';
+function inRange(list: readonly unknown[], index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < list.length;
+}
+
 export const BLANK_SEGMENT = 'Segment cannot be empty.';
 export const BLANK_KEY = 'Key cannot be empty.';
 
 /** Replace one path segment. A blank segment is rejected (F6). */
 export function setSegment(model: UrlModel, index: number, text: string): EditResult {
+  if (!inRange(model.segments, index)) return reject(OUT_OF_RANGE);
   const trimmed = text.trim();
   if (trimmed === '') return reject(BLANK_SEGMENT);
   model.segments[index] = { raw: encodeSegment(trimmed), text: trimmed };
@@ -352,6 +358,7 @@ export function setSegment(model: UrlModel, index: number, text: string): EditRe
 }
 
 export function deleteSegment(model: UrlModel, index: number): EditResult {
+  if (!inRange(model.segments, index)) return reject(OUT_OF_RANGE);
   model.segments.splice(index, 1);
   return OK;
 }
@@ -386,6 +393,7 @@ export function moveSegment(model: UrlModel, from: number, to: number): EditResu
 
 /** Rename one query param. A blank key is rejected (F6). */
 export function setKey(model: UrlModel, index: number, text: string): EditResult {
+  if (!inRange(model.entries, index)) return reject(OUT_OF_RANGE);
   const trimmed = text.trim();
   if (trimmed === '') return reject(BLANK_KEY);
   const entry = model.entries[index]!;
@@ -399,6 +407,7 @@ export function setKey(model: UrlModel, index: number, text: string): EditResult
  * `debug` does not silently become `debug=`.
  */
 export function setValue(model: UrlModel, index: number, text: string): EditResult {
+  if (!inRange(model.entries, index)) return reject(OUT_OF_RANGE);
   const entry = model.entries[index]!;
   if (text === '' && entry.rawValue === null) return OK;
   entry.rawValue = encodeQueryPart(text);
@@ -407,6 +416,7 @@ export function setValue(model: UrlModel, index: number, text: string): EditResu
 }
 
 export function deleteEntry(model: UrlModel, index: number): EditResult {
+  if (!inRange(model.entries, index)) return reject(OUT_OF_RANGE);
   model.entries.splice(index, 1);
   return OK;
 }
@@ -548,6 +558,7 @@ function noHashRoute(): EditResult {
 export function setHashSegment(model: UrlModel, index: number, text: string): EditResult {
   const route = model.hashRoute;
   if (!route) return noHashRoute();
+  if (!inRange(route.segments, index)) return reject(OUT_OF_RANGE);
   const trimmed = text.trim();
   if (trimmed === '') return reject(BLANK_SEGMENT);
   route.segments[index] = { raw: encodeSegment(trimmed), text: trimmed };
@@ -557,6 +568,7 @@ export function setHashSegment(model: UrlModel, index: number, text: string): Ed
 export function deleteHashSegment(model: UrlModel, index: number): EditResult {
   const route = model.hashRoute;
   if (!route) return noHashRoute();
+  if (!inRange(route.segments, index)) return reject(OUT_OF_RANGE);
   route.segments.splice(index, 1);
   return OK;
 }
@@ -564,6 +576,7 @@ export function deleteHashSegment(model: UrlModel, index: number): EditResult {
 export function setHashKey(model: UrlModel, index: number, text: string): EditResult {
   const route = model.hashRoute;
   if (!route) return noHashRoute();
+  if (!inRange(route.entries, index)) return reject(OUT_OF_RANGE);
   const trimmed = text.trim();
   if (trimmed === '') return reject(BLANK_KEY);
   const entry = route.entries[index]!;
@@ -575,6 +588,7 @@ export function setHashKey(model: UrlModel, index: number, text: string): EditRe
 export function setHashValue(model: UrlModel, index: number, text: string): EditResult {
   const route = model.hashRoute;
   if (!route) return noHashRoute();
+  if (!inRange(route.entries, index)) return reject(OUT_OF_RANGE);
   const entry = route.entries[index]!;
   if (text === '' && entry.rawValue === null) return OK;
   entry.rawValue = encodeQueryPart(text);
@@ -585,6 +599,7 @@ export function setHashValue(model: UrlModel, index: number, text: string): Edit
 export function deleteHashEntry(model: UrlModel, index: number): EditResult {
   const route = model.hashRoute;
   if (!route) return noHashRoute();
+  if (!inRange(route.entries, index)) return reject(OUT_OF_RANGE);
   route.entries.splice(index, 1);
   return OK;
 }

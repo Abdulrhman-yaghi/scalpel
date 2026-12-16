@@ -31,6 +31,12 @@ import {
   BLANK_HOST,
   BAD_HOST,
   FIXED_HOST,
+  OUT_OF_RANGE,
+  setHashSegment,
+  deleteHashSegment,
+  setHashKey,
+  setHashValue,
+  deleteHashEntry,
   type HostCheck,
   type JsonQuery,
   type UrlModel,
@@ -697,4 +703,28 @@ test('toJson splits a hash-routed URL into both halves', () => {
   assert.deepEqual({ ...out.query }, { x: '1' });
   assert.deepEqual(out.hash!.path, ['u', 'v']);
   assert.deepEqual({ ...out.hash!.query }, { y: '2' });
+});
+
+// Out-of-range indices are rejected and leave the model untouched (#24).
+test('index-based edits reject an out-of-range index', () => {
+  const url = 'https://example.com/a/b?x=1#/r/s?k=v';
+  const edits: Array<[string, (m: UrlModel, i: number) => ReturnType<typeof setSegment>]> = [
+    ['setSegment', (m, i) => setSegment(m, i, 'z')],
+    ['deleteSegment', (m, i) => deleteSegment(m, i)],
+    ['setKey', (m, i) => setKey(m, i, 'z')],
+    ['setValue', (m, i) => setValue(m, i, 'z')],
+    ['deleteEntry', (m, i) => deleteEntry(m, i)],
+    ['setHashSegment', (m, i) => setHashSegment(m, i, 'z')],
+    ['deleteHashSegment', (m, i) => deleteHashSegment(m, i)],
+    ['setHashKey', (m, i) => setHashKey(m, i, 'z')],
+    ['setHashValue', (m, i) => setHashValue(m, i, 'z')],
+    ['deleteHashEntry', (m, i) => deleteHashEntry(m, i)],
+  ];
+  for (const [name, edit] of edits) {
+    for (const index of [-1, 5, 1.5]) {
+      const model = parseUrl(url)!;
+      assert.deepEqual(edit(model, index), { ok: false, error: OUT_OF_RANGE }, `${name}(${index})`);
+      assert.equal(buildUrl(model), url, `${name}(${index}) changed the URL`);
+    }
+  }
 });
