@@ -16,10 +16,14 @@ export const ICON = {
     `<rect x="9" y="9" width="13" height="13" rx="2"/>` +
     `<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
   ),
+  // Copy-until-here: left arrow + copy glyph. Reads as "copy, going left" —
+  // the URL reads left-to-right, so left means prefix. Pairs visually with
+  // the cut icon's rightward arrow.
   copyUntil: WRAP(
-    `<path d="M3 19V5"/>` +
-    `<path d="M12 19l-7-7 7-7"/>` +
-    `<path d="M5 12h16"/>`,
+    `<path d="M8 12H3"/>` +
+    `<path d="M6 10l-3 2 3 2"/>` +
+    `<rect x="12" y="9" width="10" height="12" rx="1.5"/>` +
+    `<path d="M10 16H9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1"/>`,
   ),
   edit: WRAP(
     `<path d="M12 20h9"/>` +
@@ -31,15 +35,15 @@ export const ICON = {
     `<path d="M10 11v6M14 11v6"/>` +
     `<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
   ),
-  // Scissors: "delete after here" — trim the URL to this part, like cutting
-  // a strip off the right end. Different silhouette from delete/trash so the
-  // two dangerous actions are easy to tell apart.
+  // Trim-after-here: trash + right arrow. Reads as "delete, going right" —
+  // the URL reads left-to-right, so right means suffix. Pairs visually with
+  // the copyUntil icon's leftward arrow.
   cut: WRAP(
-    `<circle cx="6" cy="6" r="3"/>` +
-    `<circle cx="6" cy="18" r="3"/>` +
-    `<line x1="20" y1="4" x2="8.12" y2="15.88"/>` +
-    `<line x1="14.47" y1="14.48" x2="20" y2="20"/>` +
-    `<line x1="8.12" y1="8.12" x2="12" y2="12"/>`,
+    `<path d="M2 6h11"/>` +
+    `<path d="M11 6l-.5 11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1L2.5 6"/>` +
+    `<path d="M5 6V4.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V6"/>` +
+    `<path d="M16 12h5"/>` +
+    `<path d="M19 10l2 2-2 2"/>`,
   ),
   plus: WRAP(
     `<path d="M12 5v14M5 12h14"/>`,
