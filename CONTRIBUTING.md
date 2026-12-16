@@ -22,11 +22,17 @@ the repository root and open <http://localhost:8000/docs/demo/>.
 
 ```sh
 npm test                          # unit tests (node --test)
+npm run test:e2e                  # end-to-end tests in Chromium (Playwright)
 npm run package                   # builds dist/scalpel-<version>.zip
 npx web-ext lint --source-dir .   # Firefox add-on linter
 ```
 
-CI runs all three on every pull request. Lint errors fail the build.
+Run `npm ci` and `npx playwright install chromium` once before the end-to-end
+tests. CI runs all four on every pull request. Lint errors fail the build.
+
+The end-to-end tests describe what the extension does from the outside. A
+change in behaviour needs a change in `tests/e2e/`; a refactor must leave them
+green. Select elements by role, label or `data-testid` only.
 
 ## Code conventions
 

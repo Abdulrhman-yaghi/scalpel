@@ -1,0 +1,122 @@
+import type { Page } from '@playwright/test';
+import { expect, test, urlBar } from './fixtures';
+
+const themeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
+const bodyOutline = (page: Page) => page.evaluate(() => getComputedStyle(document.body).outlineColor);
+
+test('a theme choice is saved and applied to the popup', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  // The radio itself ignores the pointer; the click lands on its card, as a user's would.
+  await options.getByTestId('theme-paper').check({ force: true });
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+  await expect.poll(() => themeOf(options)).toBe('paper');
+
+  await options.reload();
+  await expect(options.getByTestId('theme-paper')).toBeChecked();
+
+  const { popup } = await openPopup(`${site}/a`);
+  await expect.poll(() => themeOf(popup)).toBe('paper');
+});
+
+test('a theme change reaches a popup that is already open', async ({ openOptions, openPopup, site }) => {
+  const { popup } = await openPopup(`${site}/a`);
+  await expect.poll(() => themeOf(popup)).toBe('graphite');
+  const options = await openOptions();
+  await options.getByTestId('theme-dracula').check({ force: true });
+  await expect.poll(() => themeOf(popup)).toBe('dracula');
+});
+
+test('the Icons tray style shows a toolbar instead of a menu', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  await options.getByRole('radio', { name: /^Icons/ }).check();
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+
+  const { popup } = await openPopup(`${site}/a/b`);
+  await urlBar(popup).getByRole('button', { name: 'path segment 1: a' }).hover();
+  const tray = popup.getByTestId('part-tray');
+  await expect(tray).toHaveAttribute('role', 'toolbar');
+  await expect(tray.getByRole('button', { name: 'Delete' })).toBeVisible();
+});
+
+test('the Off tray style shows no tray', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  await options.getByRole('radio', { name: /^Off/ }).check();
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+
+  const { popup } = await openPopup(`${site}/a/b`);
+  await urlBar(popup).getByRole('button', { name: 'path segment 1: a' }).hover();
+  await popup.waitForTimeout(300);
+  await expect(popup.getByTestId('part-tray')).toHaveCount(0);
+});
+
+test('click mapping: a single click can edit the part', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  await options.getByLabel('Single click').selectOption('edit');
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+  await options.reload();
+  await expect(options.getByLabel('Single click')).toHaveValue('edit');
+
+  const { popup, target } = await openPopup(`${site}/a/b`);
+  await urlBar(popup).getByRole('button', { name: 'path segment 2: b' }).click();
+  const input = popup.getByRole('textbox', { name: 'Edit path segment 2' });
+  await input.fill('c');
+  await input.press('Enter');
+  await expect(target).toHaveURL(`${site}/a/c`);
+});
+
+test('click mapping: a double click can do nothing', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  await options.getByLabel('Double click').selectOption('none');
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+
+  const { popup } = await openPopup(`${site}/a/b`);
+  await urlBar(popup).getByRole('button', { name: 'path segment 2: b' }).dblclick();
+  await popup.waitForTimeout(400);
+  await expect(popup.getByRole('textbox')).toHaveCount(0);
+});
+
+test('the spacer height is saved and sets the gap between rows', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  const height = options.getByLabel('Spacer height');
+  await height.fill('20');
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+  await expect(options.getByText('20 px')).toBeVisible();
+  await options.reload();
+  await expect(height).toHaveValue('20');
+
+  const { popup } = await openPopup(`${site}/a/b`);
+  await expect(popup.getByTestId('insert-gap')).toHaveCSS('height', '20px');
+});
+
+test('the reveal delay is saved', async ({ openOptions }) => {
+  const options = await openOptions();
+  const delay = options.getByLabel('Reveal delay');
+  await delay.fill('600');
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+  await options.reload();
+  await expect(delay).toHaveValue('600');
+  await expect(options.getByText('600 ms')).toBeVisible();
+});
+
+test('custom CSS is saved and applied to the popup', async ({ openOptions, openPopup, site }) => {
+  const options = await openOptions();
+  const css = options.getByRole('textbox', { name: 'Custom CSS' });
+  await css.fill('body { outline: 3px solid rgb(255, 0, 0); }');
+  await expect(options.getByTestId('save-status')).toHaveText('Saved.');
+  await options.reload();
+  await expect(css).toHaveValue('body { outline: 3px solid rgb(255, 0, 0); }');
+
+  const { popup } = await openPopup(`${site}/a`);
+  await expect.poll(() => bodyOutline(popup)).toBe('rgb(255, 0, 0)');
+
+  await options.getByRole('button', { name: 'Clear' }).click();
+  await expect(css).toHaveValue('');
+  await expect.poll(() => bodyOutline(popup)).not.toBe('rgb(255, 0, 0)');
+});
+
+test('the settings button in the popup opens the options page', async ({ context, openPopup, site }) => {
+  const { popup } = await openPopup(`${site}/a`);
+  const opened = context.waitForEvent('page', (p) => p.url().endsWith('/options.html'));
+  await popup.getByRole('button', { name: 'Open settings' }).click();
+  await opened;
+});
