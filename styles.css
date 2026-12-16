@@ -211,33 +211,57 @@ body {
   color: color-mix(in oklab, var(--blue) 70%, var(--text));
 }
 
-/* Always-visible per-row action buttons, right-aligned. The tray popover
-   duplicates these on text hover, but the inline row is the primary way
-   to act on a row: no chase, no popup resize. */
+/* Always-visible per-row action buttons, right-aligned. Each button has
+   a filled background and a 1 px border so it reads as a tappable chip
+   against the row's own mantle background. A thin vertical divider
+   separates the action group from the row content. The tray popover
+   duplicates these on text hover; the inline row is the primary way to
+   act on a row - no chase, no popup resize. */
 .row-actions {
   margin-left: auto;
   display: flex;
-  gap: 2px;
+  gap: 3px;
   flex-shrink: 0;
+  align-items: center;
+}
+.row-actions::before {
+  content: '';
+  width: 1px;
+  background: var(--surface1);
+  margin-right: 6px;
+  align-self: stretch;
+  opacity: 0.7;
 }
 .row-btn {
-  background: transparent;
-  border: none;
-  color: var(--surface2);
+  background: var(--surface0);
+  border: 1px solid var(--surface1);
+  color: var(--text);
   cursor: pointer;
   font-family: inherit;
   font-size: 14px;
-  padding: 4px 8px;
+  padding: 5px 9px;
   border-radius: 6px;
   line-height: 1;
-  min-width: 28px;
-  min-height: 28px;
-  transition: background 0.1s, color 0.1s;
+  min-width: 32px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s, color 0.1s, border-color 0.1s, transform 0.08s;
 }
-.row-btn:hover { background: var(--surface1); color: var(--text); }
+.row-btn:hover {
+  background: var(--surface1);
+  border-color: var(--surface2);
+  color: var(--mauve);
+}
+.row-btn:active { transform: scale(0.96); }
 .row-btn:focus-visible { outline: 2px solid var(--mauve); outline-offset: 1px; }
-.row-btn.danger { color: color-mix(in oklab, var(--red) 55%, var(--surface2)); }
-.row-btn.danger:hover { background: color-mix(in oklab, var(--red) 20%, var(--surface1)); color: var(--red); }
+.row-btn.danger { color: color-mix(in oklab, var(--red) 55%, var(--text)); }
+.row-btn.danger:hover {
+  background: color-mix(in oklab, var(--red) 22%, var(--surface1));
+  border-color: color-mix(in oklab, var(--red) 40%, var(--surface2));
+  color: var(--red);
+}
 
 /* --- Per-part tray ---
    One floating tray, anchored under the hovered or focused part. The URL
