@@ -164,6 +164,15 @@ preview` and uses Playwright to write `store/screenshots/*.png` (1280 × 800),
 `?sample=N` parameters set up those layouts. Run it by hand after a visible
 change and commit the outputs; CI does not run it.
 
+## Releases
+
+`.github/workflows/release.yml` runs release-please (`release-please-config.json`,
+`.release-please-manifest.json`, release type `node`). Merging its release PR
+tags `vX.Y.Z`, bumps `package.json` and writes `CHANGELOG.md`; the `build` job
+then uploads both zips, the sources zip, `SHA256SUMS` and a provenance
+attestation to the release. Do not edit the version or the generated
+changelog sections by hand: commit types decide them.
+
 ## Maintaining this file
 
 Keep this file for knowledge useful to almost every agent session in this
