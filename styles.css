@@ -15,7 +15,10 @@
 
 html, body { height: auto; }
 
-html { width: 800px; }
+/* Pin html to 800px wide and clip overflow: an absolutely-positioned tray
+   that sits a few pixels past #app would otherwise be picked up by
+   Chrome's popup-sizing pass and grow the window each time it opens. */
+html { width: 800px; overflow: hidden; }
 
 body {
   font-family: var(--ui-font);
@@ -75,8 +78,8 @@ body {
   align-items: center;
   gap: 6px;
 }
-.notice::before { content: '●'; color: var(--yellow); font-size: 8px; }
-.notice.error::before { color: var(--red); }
+#notice::before { content: '●'; color: var(--yellow); font-size: 8px; }
+#notice.error::before { color: var(--red); }
 
 /* --- Empty state: no URL to show --- */
 #url-line.empty {
@@ -189,7 +192,6 @@ body {
 .prow-userinfo { color: var(--pink); }
 .prow-port { color: var(--pink); }
 .prow-flag {
-  margin-left: auto;
   font-family: var(--ui-font);
   font-size: 10px;
   font-weight: 600;
@@ -198,7 +200,6 @@ body {
   text-transform: uppercase;
 }
 .prow-badge {
-  margin-left: auto;
   font-family: var(--ui-font);
   font-size: 10px;
   font-weight: 700;
@@ -209,6 +210,34 @@ body {
   background: color-mix(in oklab, var(--blue) 18%, var(--surface0));
   color: color-mix(in oklab, var(--blue) 70%, var(--text));
 }
+
+/* Always-visible per-row action buttons, right-aligned. The tray popover
+   duplicates these on text hover, but the inline row is the primary way
+   to act on a row: no chase, no popup resize. */
+.row-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.row-btn {
+  background: transparent;
+  border: none;
+  color: var(--surface2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  line-height: 1;
+  min-width: 28px;
+  min-height: 28px;
+  transition: background 0.1s, color 0.1s;
+}
+.row-btn:hover { background: var(--surface1); color: var(--text); }
+.row-btn:focus-visible { outline: 2px solid var(--mauve); outline-offset: 1px; }
+.row-btn.danger { color: color-mix(in oklab, var(--red) 55%, var(--surface2)); }
+.row-btn.danger:hover { background: color-mix(in oklab, var(--red) 20%, var(--surface1)); color: var(--red); }
 
 /* --- Per-part tray ---
    One floating tray, anchored under the hovered or focused part. The URL

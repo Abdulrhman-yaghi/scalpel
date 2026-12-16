@@ -89,7 +89,7 @@ const showNotice = msg => showToast(msg, 'notice');
 
 function copyToClipboard(text) {
   navigator.clipboard.writeText(text).then(
-    () => showNotice('Copied'),
+    () => showNotice('Copied!'),
     () => showError('Clipboard denied.'),
   );
 }
@@ -268,6 +268,7 @@ function makeHostRow(scheme, userinfo, host, port) {
   if (userinfo) row.append(el('span', 'prow-userinfo', userinfo.raw));
   row.append(makeRowPart(host));
   if (port) row.append(el('span', 'prow-port', port.raw));
+  row.append(rowActions(host));
   return row;
 }
 
@@ -276,6 +277,7 @@ function makePathRow(s) {
   row.setAttribute('role', 'listitem');
   row.append(el('span', 'prow-sep', '/'));
   row.append(makeRowPart(s));
+  row.append(rowActions(s));
   return row;
 }
 
@@ -290,7 +292,36 @@ function makeParamRow(k, v) {
   } else {
     row.append(el('span', 'prow-flag', 'flag'));
   }
+  row.append(rowActions(v || k));
   return row;
+}
+
+/** Always-visible per-row action buttons. Mirrors the hover-tray actions so
+ * users can act on a row without hovering - handier than chasing a popover,
+ * and the popover does not have to open to grow the popup below the row. */
+function rowActions(t) {
+  const wrap = el('div', 'row-actions');
+  wrap.setAttribute('role', 'toolbar');
+  const btn = (glyph, label, run, extra) => {
+    const b = el('button', `row-btn${extra ? ' ' + extra : ''}`);
+    b.type = 'button';
+    b.textContent = glyph;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.addEventListener('click', e => { e.stopPropagation(); run(); });
+    wrap.append(b);
+  };
+  const what = describe(t);
+  if (restricted) {
+    btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
+    if (COPY_UNTIL_HERE.has(t.role)) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
+    return wrap;
+  }
+  btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
+  if (COPY_UNTIL_HERE.has(t.role)) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
+  if (isEditable(t)) btn('✎', `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, 'params'); });
+  if (DELETABLE.has(t.role)) btn('✕', `Delete ${what}`, () => deletePart(t), 'danger');
+  return wrap;
 }
 
 function makeRowPart(t) {
@@ -433,24 +464,34 @@ function showTrayFor(t, anchor, opts = {}) {
 }
 
 /**
- * Position the tray under the part. When the mouse `x` is known, the tray
- * centers on it; otherwise (keyboard focus), it sits at the part's left edge.
- * Horizontal position is clamped so the tray stays inside the popup.
+ * Position the tray under the part, or above when putting it below would
+ * push past the popup's current height (which would grow the Chrome
+ * popup window). When the mouse `x` is known, the tray centers on it;
+ * otherwise (keyboard focus), it sits at the part's left edge. Horizontal
+ * position is clamped so the tray stays inside the popup.
  */
 function positionTray(anchor, mouseX) {
   if (!tray) return;
   const app = $('app');
   const appRect = app.getBoundingClientRect();
   const rect = anchor.getBoundingClientRect();
-  tray.style.top = `${Math.round(rect.bottom - appRect.top + 8)}px`;
   requestAnimationFrame(() => {
     if (!tray) return;
+    const trayHeight = tray.offsetHeight;
     const trayWidth = tray.offsetWidth;
+    const bodyHeight = document.body.clientHeight;
+    const spaceBelow = bodyHeight - (rect.bottom - appRect.top);
+    const spaceAbove = rect.top - appRect.top;
+    const placeAbove = trayHeight + 12 > spaceBelow && trayHeight + 12 <= spaceAbove;
+    const top = placeAbove
+      ? rect.top - appRect.top - trayHeight - 8
+      : rect.bottom - appRect.top + 8;
     let left = typeof mouseX === 'number'
       ? mouseX - appRect.left - trayWidth / 2
       : rect.left - appRect.left;
     const maxLeft = app.clientWidth - trayWidth - 8;
     left = Math.max(8, Math.min(left, maxLeft));
+    tray.style.top = `${Math.round(top)}px`;
     tray.style.left = `${Math.round(left)}px`;
   });
 }
@@ -644,30 +685,20 @@ function bindContainer(container, { arrows }) {
     editPart(t.id, container.id);
   });
 
-  // Hover shows the floating tray under the mouse; keyboard focus shows it
-  // at the part's left edge. In the vertical list, hovering a non-.pt area
-  // of a row (the `/` or `=` separator, a badge, a port suffix, blank space)
-  // falls back to the row's primary part - the last .pt in the row, which is
-  // the value for key=value rows, the segment for path rows, the host for
-  // the host row.
+  // Hover the text of a part to show the floating tray under the mouse;
+  // keyboard focus shows it at the part's left edge. Hovering gaps,
+  // separators or badges does NOT show the tray - the per-row inline
+  // buttons handle that case, and firing on gaps made the tray open on
+  // too many spots.
   container.addEventListener('mouseover', e => {
     const part = e.target.closest('.pt');
-    if (part) {
-      const t = tokenById(part.dataset.id);
-      if (t) showTrayFor(t, part, { x: e.clientX });
-      return;
-    }
-    const row = e.target.closest('.prow');
-    if (!row) return;
-    const parts = row.querySelectorAll('.pt');
-    const main = parts[parts.length - 1];
-    if (!main) return;
-    const t = tokenById(main.dataset.id);
-    if (t) showTrayFor(t, main, { x: e.clientX });
+    if (!part) return;
+    const t = tokenById(part.dataset.id);
+    if (t) showTrayFor(t, part, { x: e.clientX });
   });
   container.addEventListener('mouseout', e => {
     const to = e.relatedTarget;
-    if (to && (to.closest('.pt-tray') || to.closest('.pt') || to.closest('.prow'))) return;
+    if (to && (to.closest('.pt-tray') || to.closest('.pt'))) return;
     scheduleTrayHide();
   });
 
