@@ -218,6 +218,32 @@ function renderBar() {
     if (t.id === activeId) part.classList.add('on');
     line.append(part);
   }
+  renderBarActions();
+}
+
+/**
+ * The action cluster to the right of the URL bar: Copy (whole URL) and Edit
+ * (opens the full-URL input, same as a triple-click on a part). Rendered
+ * next to the bar so the two most common whole-URL actions have a stable
+ * target - the per-part actions are still a hover away.
+ */
+function renderBarActions() {
+  const cell = $('url-actions');
+  cell.replaceChildren();
+  const btn = (svg, label, run, extra) => {
+    const b = el('button', `row-btn${extra ? ' ' + extra : ''}`);
+    b.type = 'button';
+    b.innerHTML = svg;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.addEventListener('click', e => { e.stopPropagation(); run(); });
+    cell.append(b);
+  };
+  btn(ICON.copy, 'Copy URL', () => {
+    copyToClipboard(buildUrl(model));
+    flash($('url-line'));
+  });
+  if (!restricted) btn(ICON.edit, 'Edit full URL', () => editFullUrl());
 }
 
 // --- Vertical parameters ---

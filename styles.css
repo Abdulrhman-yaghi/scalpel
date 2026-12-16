@@ -109,7 +109,18 @@ body {
    One horizontal line that scrolls sideways, the way an address bar does.
    Icon slots collapse to zero width until hovered (see .pt-ic below), so the
    URL reads unbroken by invisible gaps. */
+/* The URL bar lives inside a .url-bar row that also carries the Copy / Edit
+   buttons on the right. The bar scrolls horizontally when the URL is long;
+   the buttons stay pinned. */
+.url-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
 #url-line {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: var(--ui-font);
   font-size: 16px;
   line-height: 1.5;
@@ -125,6 +136,13 @@ body {
   transition: border-color 0.15s;
 }
 #url-line:focus-within { border-color: var(--mauve); }
+#url-line.flash { background: color-mix(in oklab, var(--mauve) 20%, var(--mantle)); }
+.url-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
 
 /* A part. Click or Enter to act; what the click does is the icon style's
    choice (see below). */
@@ -267,6 +285,18 @@ body {
   transition: background 0.1s, color 0.1s, border-color 0.1s, transform 0.08s;
 }
 .row-btn svg { width: 15px; height: 15px; display: block; }
+.row-btn .btn-arrow {
+  font-family: var(--mono-font);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+}
+/* The pair buttons (copyUntil, cut) are a little wider to fit arrow + icon. */
+.row-btn:has(.btn-arrow) {
+  width: 38px;
+  gap: 2px;
+}
 .row-btn:hover {
   background: var(--surface1);
   border-color: var(--surface2);
