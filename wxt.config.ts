@@ -1,0 +1,47 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineConfig } from 'wxt';
+
+const e2e = process.env.VITE_E2E === '1';
+
+export default defineConfig({
+  srcDir: '.',
+  // A separate folder, so the test build never ends up in a store zip or a loaded unpacked build.
+  outDir: e2e ? '.output-e2e' : '.output',
+  // Firefox gets the same MV3 manifest as Chrome.
+  manifestVersion: 3,
+  zip: {
+    // Sources zip for AMO review: everything needed to rebuild, nothing generated.
+    excludeSources: ['.github/**', 'archive/**', 'docs/**', 'store/**', 'tests/**', 'tools/**'],
+  },
+  hooks: {
+    // Ship the licence and third-party notices inside every zip.
+    'build:publicAssets': (_wxt, files) => {
+      for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+        files.push({ absoluteSrc: resolve(file), relativeDest: file });
+      }
+    },
+  },
+  manifest: ({ browser }) => ({
+    name: 'Scalpel',
+    description:
+      "Split the current tab's URL into its parts. Copy, edit, insert, reorder or delete one part and navigate to the result.",
+    // `tabs` only in the end-to-end build: it lets popup.html?tabId=N run in a tab.
+    permissions: ['activeTab', 'storage', ...(e2e ? (['tabs'] as const) : [])],
+    // A fixed key gives the end-to-end build a known extension id.
+    ...(e2e ? { key: readFileSync('tests/e2e/extension-key.txt', 'utf8').trim() } : {}),
+    commands: {
+      _execute_action: {
+        suggested_key: { default: 'Ctrl+Shift+U', mac: 'Command+Shift+U' },
+        description: 'Open Scalpel',
+      },
+    },
+    ...(browser === 'firefox'
+      ? {
+          browser_specific_settings: {
+            gecko: { id: 'scalpel@alvarotroya.github.io', strict_min_version: '115.0' },
+          },
+        }
+      : {}),
+  }),
+});

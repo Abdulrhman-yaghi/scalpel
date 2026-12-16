@@ -1,0 +1,104 @@
+// Appearance preferences: which palette the popup wears, how the per-part
+// actions are reached, and an optional custom-CSS block that applies after
+// the theme. This module is the pure part: the shape of the settings and how
+// a stored value is made trustworthy. Reading and writing them lives in
+// src/browser/storage.ts.
+
+import { themeIds } from '../ui/themes';
+
+export type IconStyle = 'off' | 'hover' | 'menu';
+export type ClickAction = 'copy' | 'edit' | 'edit-full-url' | 'none';
+
+export interface Clicks {
+  single: ClickAction;
+  double: ClickAction;
+  triple: ClickAction;
+}
+
+export interface Gap {
+  size: number;
+  debounceMs: number;
+}
+
+export interface Settings {
+  theme: string;
+  iconStyle: IconStyle;
+  customCss: string;
+  clicks: Clicks;
+  gap: Gap;
+}
+
+/** The ways copy and edit are reached in the bar: off (row buttons only),
+ *  hover (icon tray under the part), menu (labelled list). */
+export const ICON_STYLES: readonly IconStyle[] = Object.freeze(['off', 'hover', 'menu']);
+
+/** Actions a click on a part can trigger. `edit-full-url` swaps the URL bar
+ *  for a text input of the whole URL; defaulting it to the triple-click
+ *  keeps a familiar single/double rhythm for the common two actions. */
+export const CLICK_ACTIONS: readonly ClickAction[] = Object.freeze(['copy', 'edit', 'edit-full-url', 'none']);
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  theme: 'graphite',
+  iconStyle: 'menu',
+  customCss: '',
+  clicks: Object.freeze({ single: 'copy', double: 'edit', triple: 'edit-full-url' }),
+  gap: Object.freeze({ size: 8, debounceMs: 280 }),
+});
+
+/** Bounds for the hover-plus spacer between rows. `size` is the idle height
+ *  in pixels - the taller it is, the easier to hit on the way past a row.
+ *  `debounceMs` is how long the pointer must dwell before the + reveals. */
+export const GAP_SIZE_MIN = 4;
+export const GAP_SIZE_MAX = 24;
+export const GAP_DEBOUNCE_MIN = 0;
+export const GAP_DEBOUNCE_MAX = 1000;
+
+/** Hard cap on the custom-CSS blob, to keep writes under sync's per-item
+ *  limit (8 KB). Enough for a theme tweak and a few rule overrides. */
+export const CUSTOM_CSS_MAX = 6000;
+
+/** Where the settings sit in a storage area. */
+export const STORAGE_KEY = 'settings';
+
+/** An object's fields, or null for anything else (null, a string, a number). */
+function fieldsOf(v: unknown): Record<string, unknown> | null {
+  return typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : null;
+}
+
+const isIconStyle = (v: unknown): v is IconStyle => (ICON_STYLES as readonly unknown[]).includes(v);
+const isClickAction = (v: unknown): v is ClickAction => (CLICK_ACTIONS as readonly unknown[]).includes(v);
+
+/**
+ * Whatever came out of storage, made into a Settings value the code can
+ * trust: unknown theme or icon style falls back to the default, oversized
+ * custom CSS is truncated, non-string custom CSS is dropped. Extra keys
+ * (such as a legacy `groups` field from an older build) are dropped.
+ */
+export function normalizeSettings(raw: unknown): Settings {
+  const fields: Record<string, unknown> = fieldsOf(raw) ?? {};
+  const ids = themeIds();
+  const theme = typeof fields.theme === 'string' && ids.includes(fields.theme) ? fields.theme : DEFAULT_SETTINGS.theme;
+  const iconStyle = isIconStyle(fields.iconStyle) ? fields.iconStyle : DEFAULT_SETTINGS.iconStyle;
+  let customCss = typeof fields.customCss === 'string' ? fields.customCss : '';
+  if (customCss.length > CUSTOM_CSS_MAX) customCss = customCss.slice(0, CUSTOM_CSS_MAX);
+  const defClicks = DEFAULT_SETTINGS.clicks;
+  const pickClick = (v: unknown, def: ClickAction): ClickAction => isClickAction(v) ? v : def;
+  const rawClicks: Record<string, unknown> = fieldsOf(fields.clicks) ?? {};
+  const clicks: Clicks = {
+    single: pickClick(rawClicks.single, defClicks.single),
+    double: pickClick(rawClicks.double, defClicks.double),
+    triple: pickClick(rawClicks.triple, defClicks.triple),
+  };
+  const defGap = DEFAULT_SETTINGS.gap;
+  const rawGap: Record<string, unknown> = fieldsOf(fields.gap) ?? {};
+  const clamp = (v: unknown, lo: number, hi: number, def: number): number => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return def;
+    return Math.min(hi, Math.max(lo, Math.round(n)));
+  };
+  const gap: Gap = {
+    size: clamp(rawGap.size, GAP_SIZE_MIN, GAP_SIZE_MAX, defGap.size),
+    debounceMs: clamp(rawGap.debounceMs, GAP_DEBOUNCE_MIN, GAP_DEBOUNCE_MAX, defGap.debounceMs),
+  };
+  return { theme, iconStyle, customCss, clicks, gap };
+}

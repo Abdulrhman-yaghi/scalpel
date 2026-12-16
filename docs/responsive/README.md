@@ -1,11 +1,11 @@
 # The popup on narrow screens
 
 At 800 wide and above the popup is prototype E unchanged. Below 800 the rules at the end of
-`styles.css` take over: the shell is fluid, every control is a 44 px tap target, the row actions
+`src/ui/styles.css` take over: the shell is fluid, every control is a 44 px tap target, the row actions
 are always visible instead of appearing on hover, and under 600 the bar's tools, the section
 cells and the action row stack. The keyboard hints are the one thing hidden there.
 
-`docs/demo/` follows the same cut: on a phone the mock browser is one scrolling page with the
+The demo follows the same cut: on a phone the mock browser is one scrolling page with the
 sample switcher on top and the popup in flow under the omnibar.
 
 ## Verified

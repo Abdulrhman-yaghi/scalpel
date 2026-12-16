@@ -5,9 +5,9 @@ third-party code and artwork.
 
 ## Cally 0.8.0
 
-Date picker web component, vendored as `vendor/cally.js`. Source:
+Date picker web component, vendored as `vendor/cally/cally.js` and bundled into the popup. Source:
 <https://github.com/WickyNilliams/cally>. Details in
-[vendor/README.md](vendor/README.md).
+[vendor/cally/README.md](vendor/cally/README.md).
 
 ```
 Copyright 2024-present Nick Williams
@@ -21,7 +21,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 ## Atomico
 
-Web component library bundled inside `vendor/cally.js`. Source:
+Web component library bundled inside `vendor/cally/cally.js`. Source:
 <https://github.com/atomicojs/atomico>.
 
 ```

@@ -8,8 +8,8 @@
 
 ## Checklist
 
-- [ ] `npm test` passes
-- [ ] Changes to `url-model.js` come with a case in `url-model.test.js`
-- [ ] New runtime files are added to `tools/package.sh`
+- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm test:e2e` pass
+- [ ] Changes to the URL model come with a case in `tests/unit/url-model.test.ts`
+- [ ] Behaviour changes come with a change in `tests/e2e/`
 - [ ] User-visible changes are listed under Unreleased in `CHANGELOG.md`
 - [ ] Commit messages follow Conventional Commits

@@ -9,10 +9,40 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm lint --reporter=github
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm test
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -20,52 +50,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
-
-      - name: Test
-        run: npm test
-
-      - name: Package
-        id: package
-        run: echo "zip=$(bash tools/package.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Lint packaged extension
-        env:
-          ZIP: ${{ steps.package.outputs.zip }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/unpacked"
-          unzip -q "$ZIP" -d "$RUNNER_TEMP/unpacked"
-          npx --yes web-ext@10 lint --source-dir "$RUNNER_TEMP/unpacked"
-
+      - uses: ./.github/actions/setup
+      - run: pnpm zip
+      # Firefox: the add-on zip plus the sources zip AMO asks for.
+      - run: pnpm zip:firefox
+      - name: Lint the Firefox build
+        run: pnpm dlx web-ext@10 lint --source-dir .output/firefox-mv3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ steps.package.outputs.zip }}
-          archive: false
+          name: extension-zips
+          path: .output/*.zip
           if-no-files-found: error
+          include-hidden-files: true
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium
-
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install --with-deps chromium
       # The fixtures launch Chromium headless (new headless mode loads extensions), so no X server is needed.
-      - run: npm run test:e2e
-
+      - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

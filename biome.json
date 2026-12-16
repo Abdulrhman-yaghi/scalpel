@@ -1,0 +1,84 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**/*.ts",
+      "**/*.css",
+      "**/*.json",
+      "!pnpm-lock.yaml",
+      "!vendor"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noNonNullAssertion": "off",
+        "useTemplate": "off",
+        "noDescendingSpecificity": "off"
+      },
+      "suspicious": {
+        "useIterableCallbackReturn": "off"
+      },
+      "complexity": {
+        "noImportantStyles": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "tests/**"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noEmptyPattern": "off",
+            "noEmptyCharacterClassInRegex": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/core/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "document": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "window": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "chrome": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "browser": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "navigator": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "location": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "localStorage": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "HTMLElement": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "Element": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "customElements": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint.",
+                  "requestAnimationFrame": "src/core is pure: pass the value in from an adapter in src/browser or the entrypoint."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
