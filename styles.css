@@ -162,6 +162,63 @@ body {
   100% { background: transparent; color: inherit; }
 }
 
+/* --- Vertical parameters ---
+   Each query or fragment parameter as its own row below the URL bar. The key
+   and value are the same .pt elements the bar uses, so copy/edit/delete all
+   work unchanged. Rows surface the structure of a long query without taking
+   over: hidden when there are no parameters, no label when there is only one
+   kind of query. */
+#params {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#params:empty { margin-top: 0; }
+.params-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 8px 6px 2px;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--mantle);
+  border: 1px solid var(--surface0);
+  border-radius: 10px;
+  font-family: var(--mono-font);
+  font-size: 14px;
+  min-height: 38px;
+}
+.prow:hover { border-color: var(--surface1); }
+.prow .pt { padding: 3px 6px; border-radius: 6px; }
+.prow-eq { color: var(--surface2); }
+.prow-flag {
+  margin-left: auto;
+  font-family: var(--ui-font);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.prow-badge {
+  margin-left: auto;
+  font-family: var(--ui-font);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  background: color-mix(in oklab, var(--blue) 18%, var(--surface0));
+  color: color-mix(in oklab, var(--blue) 70%, var(--text));
+}
+
 /* --- Per-part tray ---
    One floating tray, anchored under the hovered or focused part. The URL
    itself never shifts; the tray appears, offers its actions, and goes away.

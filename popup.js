@@ -26,9 +26,14 @@ import {
 } from './url-model.js';
 import { plainText } from './value-inspect.js';
 import { DEFAULT_SETTINGS, loadSettings, THEMES } from './settings.js';
+import { parseDateValue, formatDateValue } from './date-detect.js';
 
 const EDITABLE = new Set(['seg', 'key', 'val', 'host', 'hash', 'hashseg', 'hashkey', 'hashval']);
 const DELETABLE = new Set(['seg', 'key', 'val', 'hashseg', 'hashkey', 'hashval']);
+// Parts for which "Copy URL until here" is meaningful: parts that have a
+// position in the URL beyond the host. The host, port and user info are at the
+// origin, so a copy ending there is just the origin, which is nothing new.
+const COPY_UNTIL_HERE = new Set(['seg', 'key', 'val', 'hash', 'hashseg', 'hashkey', 'hashval']);
 const CANNOT_EDIT = "Can't edit this page.";
 
 // URL schemes a web extension is not allowed to navigate to or from. The
@@ -163,6 +168,7 @@ function describe(t) {
 function render(focusKey = document.activeElement?.dataset?.fk) {
   retokenize();
   renderBar();
+  renderParams();
   if (focusKey) {
     const target = document.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`);
     if (target) target.focus({ preventScroll: true });
@@ -198,6 +204,64 @@ function renderBar() {
   }
 }
 
+// --- Vertical parameters ---
+//
+// A row per query (and fragment-route query) parameter, below the URL bar.
+// Each row's key and value are the same `.pt` elements the bar uses, so copy,
+// edit, delete and the floating tray all work unchanged - only the layout is
+// different. The section hides itself when there are no parameters.
+
+function renderParams() {
+  const panel = $('params');
+  panel.replaceChildren();
+  if (restricted) return;
+
+  const sections = [];
+  if (model.entries.length > 0) {
+    sections.push({ label: 'Query parameters', keyRole: 'key', valRole: 'val' });
+  }
+  if (model.hashRoute && model.hashRoute.entries.length > 0) {
+    sections.push({ label: 'Fragment parameters', keyRole: 'hashkey', valRole: 'hashval' });
+  }
+  const needLabels = sections.length > 1;
+  for (const sec of sections) {
+    if (needLabels) panel.append(el('div', 'params-label', sec.label));
+    const keys = tok.tokens.filter(t => t.role === sec.keyRole);
+    for (const k of keys) {
+      const v = tok.tokens.find(t => t.role === sec.valRole && t.index === k.index);
+      panel.append(makeParamRow(k, v));
+    }
+  }
+}
+
+function makeParamRow(k, v) {
+  const row = el('div', 'prow');
+  row.setAttribute('role', 'listitem');
+  row.append(makeRowPart(k));
+  if (v) {
+    row.append(el('span', 'prow-eq', '='));
+    row.append(makeRowPart(v));
+    if (parseDateValue(v.text)) row.append(el('span', 'prow-badge', 'date'));
+  } else {
+    row.append(el('span', 'prow-flag', 'flag'));
+  }
+  return row;
+}
+
+function makeRowPart(t) {
+  const part = el('span', `pt r-${t.role}`, t.text);
+  part.dataset.id = t.id;
+  part.dataset.fk = `pt:${t.id}:row`;
+  part.setAttribute('role', 'button');
+  part.tabIndex = -1;
+  const editable = isEditable(t) && !restricted;
+  part.classList.toggle('readonly', !editable);
+  part.setAttribute('aria-label', `${describe(t)}: ${t.text}`);
+  part.title = ROLE_LABEL[t.role];
+  if (t.id === activeId) part.classList.add('on');
+  return part;
+}
+
 // --- Copy ---
 
 function flash(node) {
@@ -212,8 +276,16 @@ function copyPart(t, mode = 'raw') {
   if (!t) return;
   const text = mode === 'decoded' ? plainOf(t) : t.raw;
   copyToClipboard(text);
-  const node = $('url-line').querySelector(`.pt[data-id="${CSS.escape(t.id)}"]`);
-  flash(node);
+  for (const node of document.querySelectorAll(`.pt[data-id="${CSS.escape(t.id)}"]`)) flash(node);
+}
+
+/** Copy the URL truncated to the end of this part. Length is in characters,
+ * so `?from=2026-01-15` and `#/users/42` copy through the matched part's
+ * raw bytes without re-encoding anything. */
+function copyUntilHere(t) {
+  if (!t) return;
+  copyToClipboard(tok.text.slice(0, t.end));
+  for (const node of document.querySelectorAll(`.pt[data-id="${CSS.escape(t.id)}"]`)) flash(node);
 }
 
 // --- Floating tray ---
@@ -249,10 +321,16 @@ function showTrayFor(t, anchor, opts = {}) {
   if (tray && tray.dataset.id === t.id) { positionTray(anchor, opts.x); return; }
   hideTray();
 
+  // Remember which container (URL bar or parameters list) the tray belongs
+  // to, so Edit replaces the part the user was hovering rather than the one
+  // in the bar when the user triggered it from a parameter row.
+  const container = anchor.closest('#url-line, #params');
+  const containerId = container ? container.id : 'url-line';
   const style = iconStyle();
   const asMenu = !restricted && style === 'menu';
   tray = el('div', `pt-tray${asMenu ? ' menu' : ''}`);
   tray.dataset.id = t.id;
+  tray.dataset.container = containerId;
   tray.setAttribute('role', asMenu ? 'menu' : 'toolbar');
   tray.addEventListener('mouseenter', cancelTrayHide);
   tray.addEventListener('mouseleave', scheduleTrayHide);
@@ -277,16 +355,21 @@ function showTrayFor(t, anchor, opts = {}) {
     tray.append(b);
   };
 
+  const canCopyUntil = COPY_UNTIL_HERE.has(t.role);
+
   if (restricted) {
     btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
+    if (canCopyUntil) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
   } else if (asMenu) {
     item('Copy', '', () => copyPart(t, 'raw'));
     if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(t, 'decoded'));
-    if (isEditable(t)) item('Edit', 'dbl-click', () => { activeId = t.id; render(); editPart(t.id); });
+    if (canCopyUntil) item('Copy URL until here', '', () => copyUntilHere(t));
+    if (isEditable(t)) item('Edit', 'dbl-click', () => { activeId = t.id; render(); editPart(t.id, containerId); });
     if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t), 'danger');
   } else {
     btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (isEditable(t)) btn('✎', `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id); });
+    if (canCopyUntil) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
+    if (isEditable(t)) btn('✎', `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, containerId); });
     if (DELETABLE.has(t.role)) btn('✕', `Delete ${what}`, () => deletePart(t), 'danger');
   }
 
@@ -347,25 +430,50 @@ function commitEdit(t, text) {
  * Type over a part: its span becomes an input with the decoded text selected.
  * Enter navigates to the new URL, Escape cancels, blur commits without
  * navigation (nothing to navigate to if the text was not changed).
+ *
+ * When the part is a query value that looks like an ISO date or datetime,
+ * the input is a native `<input type="date">` or `type="datetime-local">`.
+ * The original timezone suffix (`Z` or `±hh:mm`) is preserved on commit;
+ * sub-minute precision (milliseconds) is dropped, since the picker cannot
+ * carry it.
+ *
+ * `containerId` says which container (`url-line` or `params`) owns the part
+ * being edited, so the row the user clicked becomes the input rather than
+ * always the URL bar.
  */
-function editPart(id) {
+function editPart(id, containerId = 'url-line') {
   if (restricted) { showError(CANNOT_EDIT); return; }
   const t = tokenById(id);
   if (!t || !isEditable(t)) return;
   if (editing) editing.finish(true);
 
-  const host = $('url-line').querySelector(`.pt[data-id="${CSS.escape(id)}"]`);
+  const container = $(containerId) || $('url-line');
+  const host = container.querySelector(`.pt[data-id="${CSS.escape(id)}"]`)
+    || $('url-line').querySelector(`.pt[data-id="${CSS.escape(id)}"]`);
   if (!host) return;
 
+  const dateInfo = (t.role === 'val' || t.role === 'hashval') ? parseDateValue(t.text) : null;
   const input = el('input', 'type-over');
-  input.type = 'text';
-  input.value = t.role === 'hash' ? `#${t.text}` : t.text;
-  input.size = Math.max(4, Math.min(80, input.value.length + 1));
+  if (dateInfo?.kind === 'date') {
+    input.type = 'date';
+    input.value = t.text;
+  } else if (dateInfo?.kind === 'datetime') {
+    // datetime-local accepts seconds but not sub-second precision; strip
+    // milliseconds from the shown value, re-append the tz suffix on commit.
+    const timeNoFraction = dateInfo.time.replace(/\.\d+$/, '');
+    input.type = 'datetime-local';
+    input.step = timeNoFraction.length >= 8 ? '1' : '60';
+    input.value = `${dateInfo.date}T${timeNoFraction}`;
+  } else {
+    input.type = 'text';
+    input.value = t.role === 'hash' ? `#${t.text}` : t.text;
+    input.size = Math.max(4, Math.min(80, input.value.length + 1));
+  }
   input.setAttribute('aria-label', `Edit ${describe(t)}`);
   input.dataset.fk = host.dataset.fk;
   host.replaceWith(input);
   input.focus();
-  input.select();
+  if (input.type === 'text') input.select();
 
   let done = false;
   const finish = (go) => {
@@ -376,11 +484,19 @@ function editPart(id) {
       render();
       return;
     }
-    const result = commitEdit(t, input.value);
+    if (dateInfo && input.value === '') {
+      // A cleared picker would send a blank value, which setValue would then
+      // commit as `key=`. That is not what clearing a date means, so keep
+      // the input open and let the user press Escape instead.
+      input.focus();
+      return;
+    }
+    const committed = dateInfo ? formatDateValue(dateInfo, input.value) : input.value;
+    const result = commitEdit(t, committed);
     if (!result.ok) {
       // The error toast has fired; keep the input open and re-select the
       // text so the user can fix the one bad character without retyping.
-      input.select();
+      if (input.type === 'text') input.select();
       return;
     }
     done = true;
@@ -392,7 +508,9 @@ function editPart(id) {
 
   input.addEventListener('blur', () => finish(false));
   input.addEventListener('input', () => {
-    input.size = Math.max(4, Math.min(80, input.value.length + 1));
+    if (input.type === 'text') {
+      input.size = Math.max(4, Math.min(80, input.value.length + 1));
+    }
   });
   input.addEventListener('keydown', e => {
     e.stopPropagation();
@@ -423,15 +541,24 @@ function markActive() {
   }
 }
 
-function bindBar() {
-  const line = $('url-line');
+function bindUi() {
+  bindContainer($('url-line'), { arrows: true });
+  bindContainer($('params'), { arrows: false });
+}
 
+/**
+ * Wire part-level interactions on a container (`#url-line` or `#params`).
+ * Both use the same `.pt` elements and the same tray, so the handlers are
+ * identical except for keyboard arrow navigation, which only belongs on the
+ * URL bar (a linear list of parts the user can walk through).
+ */
+function bindContainer(container, { arrows }) {
   // Click = copy, dbl-click = edit. The single-click action is deferred by
   // the dbl-click interval so a dbl-click can cancel it; otherwise typing
   // over a part would always be preceded by a stray copy toast.
-  line.addEventListener('click', e => {
+  container.addEventListener('click', e => {
     const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && line.contains(sel.anchorNode)) return;
+    if (sel && !sel.isCollapsed && container.contains(sel.anchorNode)) return;
     const part = e.target.closest('.pt');
     if (!part) return;
     const t = tokenById(part.dataset.id);
@@ -446,7 +573,7 @@ function bindBar() {
     }, 180);
   });
 
-  line.addEventListener('dblclick', e => {
+  container.addEventListener('dblclick', e => {
     if (singleClickTimer) { clearTimeout(singleClickTimer); singleClickTimer = null; }
     const part = e.target.closest('.pt');
     if (!part) return;
@@ -454,18 +581,18 @@ function bindBar() {
     if (!t || !isEditable(t) || restricted) return;
     e.preventDefault();
     activeId = t.id;
-    editPart(t.id);
+    editPart(t.id, container.id);
   });
 
   // Hover shows the floating tray under the mouse; keyboard focus shows it
   // at the part's left edge.
-  line.addEventListener('mouseover', e => {
+  container.addEventListener('mouseover', e => {
     const part = e.target.closest('.pt');
     if (!part) return;
     const t = tokenById(part.dataset.id);
     if (t) showTrayFor(t, part, { x: e.clientX });
   });
-  line.addEventListener('mouseout', e => {
+  container.addEventListener('mouseout', e => {
     const to = e.relatedTarget;
     if (to && (to.closest('.pt-tray') || to.closest('.pt'))) return;
     scheduleTrayHide();
@@ -473,34 +600,36 @@ function bindBar() {
 
   // Horizontal scroll inside the bar moves the parts, so the tray's old
   // position would be wrong; hide it rather than chase.
-  line.addEventListener('scroll', hideTray);
+  container.addEventListener('scroll', hideTray);
 
-  line.addEventListener('focusin', e => {
+  container.addEventListener('focusin', e => {
     const part = e.target.closest('.pt');
     if (!part) return;
     if (part.dataset.id !== activeId) { activeId = part.dataset.id; markActive(); }
     const t = tokenById(part.dataset.id);
     if (t) showTrayFor(t, part);
   });
-  line.addEventListener('focusout', e => {
+  container.addEventListener('focusout', e => {
     const to = e.relatedTarget;
     if (to && (to.closest('.pt-tray') || to.closest('.pt'))) return;
     scheduleTrayHide();
   });
 
-  line.addEventListener('keydown', e => {
+  container.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
-    const list = parts();
-    const at = list.findIndex(t => t.id === activeId);
-    const go = t => { if (t) { activeId = t.id; render(`pt:${t.id}`); } };
-    if (e.key === 'ArrowRight' && !e.altKey) { e.preventDefault(); go(list[Math.min(list.length - 1, at + 1)]); }
-    else if (e.key === 'ArrowLeft' && !e.altKey) { e.preventDefault(); go(list[Math.max(0, at - 1)]); }
-    else if (e.key === 'Home') { e.preventDefault(); go(list[0]); }
-    else if (e.key === 'End') { e.preventDefault(); go(list[list.length - 1]); }
-    else if ((e.key === 'Enter' || e.key === ' ') && activeId) {
+    if (arrows) {
+      const list = parts();
+      const at = list.findIndex(t => t.id === activeId);
+      const go = t => { if (t) { activeId = t.id; render(`pt:${t.id}`); } };
+      if (e.key === 'ArrowRight' && !e.altKey) { e.preventDefault(); go(list[Math.min(list.length - 1, at + 1)]); return; }
+      if (e.key === 'ArrowLeft' && !e.altKey) { e.preventDefault(); go(list[Math.max(0, at - 1)]); return; }
+      if (e.key === 'Home') { e.preventDefault(); go(list[0]); return; }
+      if (e.key === 'End') { e.preventDefault(); go(list[list.length - 1]); return; }
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && activeId) {
       e.preventDefault();
       const t = tokenById(activeId);
-      if (t && isEditable(t)) editPart(t.id);
+      if (t && isEditable(t)) editPart(t.id, container.id);
     }
     else if ((e.key === 'Backspace' || e.key === 'Delete') && activeId) {
       const t = tokenById(activeId);
@@ -547,7 +676,7 @@ function loadCurrentTab() {
       setNotice(null);
     }
     render();
-    bindBar();
+    bindUi();
   });
 }
 
