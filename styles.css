@@ -181,6 +181,10 @@ body {
 .prow-eq { color: var(--surface2); }
 .prow-sep { color: var(--surface2); font-weight: 400; }
 .prow-path { gap: 2px; }
+.prow-host { gap: 4px; }
+.prow-scheme { color: var(--surface2); }
+.prow-userinfo { color: var(--pink); }
+.prow-port { color: var(--pink); }
 .prow-flag {
   margin-left: auto;
   font-family: var(--ui-font);

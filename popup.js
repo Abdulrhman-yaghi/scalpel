@@ -219,6 +219,17 @@ function renderParams() {
   if (restricted) return;
 
   const sections = [];
+  const hostToken = tok.tokens.find(t => t.role === 'host');
+  if (hostToken) {
+    sections.push({
+      label: 'Host',
+      kind: 'host',
+      scheme: tok.tokens.find(t => t.role === 'scheme'),
+      userinfo: tok.tokens.find(t => t.role === 'userinfo'),
+      host: hostToken,
+      port: tok.tokens.find(t => t.role === 'port'),
+    });
+  }
   if (model.segments.length > 0) {
     sections.push({ label: 'Path', kind: 'path', role: 'seg' });
   }
@@ -234,7 +245,9 @@ function renderParams() {
   const needLabels = sections.length > 1;
   for (const sec of sections) {
     if (needLabels) panel.append(el('div', 'params-label', sec.label));
-    if (sec.kind === 'path') {
+    if (sec.kind === 'host') {
+      panel.append(makeHostRow(sec.scheme, sec.userinfo, sec.host, sec.port));
+    } else if (sec.kind === 'path') {
       for (const s of tok.tokens.filter(t => t.role === sec.role)) {
         panel.append(makePathRow(s));
       }
@@ -246,6 +259,16 @@ function renderParams() {
       }
     }
   }
+}
+
+function makeHostRow(scheme, userinfo, host, port) {
+  const row = el('div', 'prow prow-host');
+  row.setAttribute('role', 'listitem');
+  if (scheme) row.append(el('span', 'prow-scheme', scheme.raw));
+  if (userinfo) row.append(el('span', 'prow-userinfo', userinfo.raw));
+  row.append(makeRowPart(host));
+  if (port) row.append(el('span', 'prow-port', port.raw));
+  return row;
 }
 
 function makePathRow(s) {
@@ -613,16 +636,29 @@ function bindContainer(container, { arrows }) {
   });
 
   // Hover shows the floating tray under the mouse; keyboard focus shows it
-  // at the part's left edge.
+  // at the part's left edge. In the vertical list, hovering a non-.pt area
+  // of a row (the `/` or `=` separator, a badge, a port suffix, blank space)
+  // falls back to the row's primary part - the last .pt in the row, which is
+  // the value for key=value rows, the segment for path rows, the host for
+  // the host row.
   container.addEventListener('mouseover', e => {
     const part = e.target.closest('.pt');
-    if (!part) return;
-    const t = tokenById(part.dataset.id);
-    if (t) showTrayFor(t, part, { x: e.clientX });
+    if (part) {
+      const t = tokenById(part.dataset.id);
+      if (t) showTrayFor(t, part, { x: e.clientX });
+      return;
+    }
+    const row = e.target.closest('.prow');
+    if (!row) return;
+    const parts = row.querySelectorAll('.pt');
+    const main = parts[parts.length - 1];
+    if (!main) return;
+    const t = tokenById(main.dataset.id);
+    if (t) showTrayFor(t, main, { x: e.clientX });
   });
   container.addEventListener('mouseout', e => {
     const to = e.relatedTarget;
-    if (to && (to.closest('.pt-tray') || to.closest('.pt'))) return;
+    if (to && (to.closest('.pt-tray') || to.closest('.pt') || to.closest('.prow'))) return;
     scheduleTrayHide();
   });
 
