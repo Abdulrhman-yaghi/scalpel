@@ -16,6 +16,10 @@ import {
   setValue,
   deleteEntry,
   addEntry,
+  insertSegment,
+  insertEntry,
+  moveSegment,
+  moveEntry,
   setHost,
   setHash,
   setHashSegment,
@@ -264,19 +268,83 @@ function renderParams() {
     if (needLabels) panel.append(el('div', 'params-label', sec.label));
     if (sec.kind === 'host') {
       panel.append(makeHostRow(sec.scheme, sec.userinfo, sec.host, sec.port));
-    } else if (sec.kind === 'path') {
-      for (const s of tok.tokens.filter(t => t.role === sec.role)) {
-        panel.append(makePathRow(s));
-      }
-      if (sec.add === 'seg') panel.append(makeAddRow('Add segment', addPathSegment));
+      continue;
+    }
+    const list = el('div', 'prow-list');
+    list.dataset.list = sec.kind === 'path' ? sec.role : sec.keyRole;
+    if (sec.kind === 'path') {
+      const rows = tok.tokens.filter(t => t.role === sec.role);
+      rows.forEach((s, i) => {
+        if (i > 0) list.append(makeGap(sec.role, i));
+        list.append(makePathRow(s, i, sec.role));
+      });
     } else {
       const keys = tok.tokens.filter(t => t.role === sec.keyRole);
-      for (const k of keys) {
+      keys.forEach((k, i) => {
+        if (i > 0) list.append(makeGap(sec.keyRole, i));
         const v = tok.tokens.find(t => t.role === sec.valRole && t.index === k.index);
-        panel.append(makeParamRow(k, v));
-      }
-      if (sec.add === 'param') panel.append(makeAddRow('Add parameter', addQueryParam));
+        list.append(makeParamRow(k, v, i, sec.keyRole));
+      });
     }
+    panel.append(list);
+    if (sec.add === 'seg') panel.append(makeAddRow('Add segment', addPathSegment));
+    if (sec.add === 'param') panel.append(makeAddRow('Add parameter', addQueryParam));
+  }
+}
+
+/**
+ * The spacer between two rows. Normally 6 px with nothing in it. When the
+ * pointer dwells on it for ~280 ms the spacer arms: a line widens and an
+ * "Insert here +" pill appears. Click arms-or-fires the insert. A sweep that
+ * leaves the spacer before the dwell completes cancels silently.
+ *
+ * `role` scopes the gap to a section (seg vs key vs hashseg/hashkey) so a
+ * click resolves to the right insert function. `index` is the model slot the
+ * new entry would land at - between row i-1 and row i, the gap inserts at i.
+ */
+function makeGap(role, index) {
+  const gap = el('div', 'prow-gap');
+  gap.dataset.role = role;
+  gap.dataset.index = String(index);
+  const pill = el('button', 'prow-gap-pill');
+  pill.type = 'button';
+  pill.setAttribute('aria-label', 'Insert here');
+  pill.innerHTML = `${ICON.plus}<span>Insert here</span>`;
+  gap.append(el('span', 'prow-gap-line'));
+  gap.append(pill);
+  let armTimer = null;
+  gap.addEventListener('mouseenter', () => {
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => gap.classList.add('armed'), 280);
+  });
+  gap.addEventListener('mouseleave', () => {
+    clearTimeout(armTimer);
+    gap.classList.remove('armed');
+  });
+  pill.addEventListener('click', e => {
+    e.stopPropagation();
+    startInsert(role, index);
+  });
+  return gap;
+}
+
+function startInsert(role, index) {
+  if (restricted) return;
+  const placeholder = (role === 'seg' || role === 'hashseg') ? 'new' : 'key';
+  let result;
+  if (role === 'seg') result = insertSegment(model, index, placeholder);
+  else if (role === 'key') result = insertEntry(model, index, placeholder, '');
+  else return;
+  if (!result.ok) { showError(result.error); return; }
+  render();
+  const kindRole = (role === 'seg') ? 'seg' : 'key';
+  const inserted = tok.tokens.filter(t => t.role === kindRole)[index];
+  if (!inserted) return;
+  activeId = inserted.id;
+  editPart(inserted.id, 'params');
+  if (editing) {
+    const kind = (role === 'seg') ? 'seg' : 'key';
+    editing.fresh = { kind, index, placeholder };
   }
 }
 
@@ -336,18 +404,20 @@ function makeHostRow(scheme, userinfo, host, port) {
   return row;
 }
 
-function makePathRow(s) {
+function makePathRow(s, index, role) {
   const row = el('div', 'prow prow-path');
   row.setAttribute('role', 'listitem');
+  if (!restricted && role === 'seg') attachDrag(row, 'seg', index);
   row.append(el('span', 'prow-sep', '/'));
   row.append(makeRowPart(s));
   row.append(rowActions(s));
   return row;
 }
 
-function makeParamRow(k, v) {
+function makeParamRow(k, v, index, role) {
   const row = el('div', 'prow');
   row.setAttribute('role', 'listitem');
+  if (!restricted && role === 'key') attachDrag(row, 'key', index);
   row.append(makeRowPart(k));
   if (v) {
     row.append(el('span', 'prow-eq', '='));
@@ -358,6 +428,72 @@ function makeParamRow(k, v) {
   }
   row.append(rowActions(v || k));
   return row;
+}
+
+/**
+ * Drag-and-drop reordering. The grip on the left is the only drag affordance
+ * - `draggable` lives on the handle rather than the row so clicks on the row's
+ * text select-to-edit rather than start a drag. On dragover we set a
+ * `.drop-before` / `.drop-after` class on the row the pointer is in, so the
+ * accent line renders where the row will land. On drop we read both indices
+ * and call moveSegment / moveEntry.
+ */
+function attachDrag(row, kind, index) {
+  const handle = el('span', 'prow-handle');
+  handle.innerHTML = ICON.grip;
+  handle.setAttribute('aria-label', 'Drag to reorder');
+  handle.setAttribute('role', 'button');
+  handle.draggable = true;
+  handle.dataset.dragKind = kind;
+  handle.dataset.dragIndex = String(index);
+  row.dataset.rowIndex = String(index);
+  row.dataset.rowKind = kind;
+  handle.addEventListener('dragstart', e => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', `${kind}:${index}`);
+    e.dataTransfer.setDragImage(row, 20, 20);
+    row.classList.add('dragging');
+    document.body.dataset.dragKind = kind;
+  });
+  handle.addEventListener('dragend', () => {
+    row.classList.remove('dragging');
+    delete document.body.dataset.dragKind;
+    clearDropMarks();
+  });
+  row.addEventListener('dragover', e => {
+    if (document.body.dataset.dragKind !== kind) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const rect = row.getBoundingClientRect();
+    const before = (e.clientY - rect.top) < rect.height / 2;
+    clearDropMarks();
+    row.classList.add(before ? 'drop-before' : 'drop-after');
+  });
+  row.addEventListener('dragleave', () => row.classList.remove('drop-before', 'drop-after'));
+  row.addEventListener('drop', e => {
+    if (document.body.dataset.dragKind !== kind) return;
+    e.preventDefault();
+    const raw = e.dataTransfer.getData('text/plain');
+    const [, fromStr] = raw.split(':');
+    const from = Number(fromStr);
+    const rect = row.getBoundingClientRect();
+    const before = (e.clientY - rect.top) < rect.height / 2;
+    let to = index + (before ? 0 : 1);
+    if (from < to) to -= 1;
+    clearDropMarks();
+    if (from === to || Number.isNaN(from)) return;
+    const result = (kind === 'seg') ? moveSegment(model, from, to) : moveEntry(model, from, to);
+    if (!result.ok) { showError(result.error); return; }
+    render();
+    navigate(buildUrl(model));
+  });
+  row.prepend(handle);
+}
+
+function clearDropMarks() {
+  for (const row of document.querySelectorAll('.prow.drop-before, .prow.drop-after')) {
+    row.classList.remove('drop-before', 'drop-after');
+  }
 }
 
 /** Always-visible per-row action buttons. Mirrors the hover-tray actions so

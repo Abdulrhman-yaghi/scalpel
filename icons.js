@@ -48,4 +48,12 @@ export const ICON = {
   plus: WRAP(
     `<path d="M12 5v14M5 12h14"/>`,
   ),
+  // Six-dot grip for the drag handle. Fade-in on row hover; the whole row
+  // becomes the drag preview once grabbed.
+  grip:
+    `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">` +
+    `<circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/>` +
+    `<circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>` +
+    `<circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/>` +
+    `</svg>`,
 };

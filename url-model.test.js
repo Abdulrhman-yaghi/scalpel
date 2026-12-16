@@ -18,6 +18,10 @@ import {
   setValue,
   deleteEntry,
   addEntry,
+  insertSegment,
+  insertEntry,
+  moveSegment,
+  moveEntry,
   clearEntries,
   toJson,
   safeDecode,
@@ -278,6 +282,82 @@ test('adding a param appends without touching the existing ones', () => {
 test('clearing every param drops the ? and keeps the hash', () => {
   const after = edit('https://example.com/p/?a=1&b=2#frag', m => clearEntries(m));
   assert.equal(after, 'https://example.com/p/#frag');
+});
+
+// --- Reorder and insert ---
+
+test('moveSegment moves a segment to an earlier position', () => {
+  const after = edit('https://example.com/a/b/c', m => moveSegment(m, 2, 0));
+  assert.equal(after, 'https://example.com/c/a/b');
+});
+
+test('moveSegment moves a segment to a later position', () => {
+  const after = edit('https://example.com/a/b/c', m => moveSegment(m, 0, 2));
+  assert.equal(after, 'https://example.com/b/c/a');
+});
+
+test('moveSegment to the same index is a noop', () => {
+  const after = edit('https://example.com/a/b/c', m => moveSegment(m, 1, 1));
+  assert.equal(after, 'https://example.com/a/b/c');
+});
+
+test('moveSegment clamps an out-of-range target to the end', () => {
+  const after = edit('https://example.com/a/b/c', m => moveSegment(m, 0, 99));
+  assert.equal(after, 'https://example.com/b/c/a');
+});
+
+test('moveSegment on an out-of-range source rejects and changes nothing', () => {
+  const model = parseUrl('https://example.com/a/b');
+  const result = moveSegment(model, 5, 0);
+  assert.equal(result.ok, false);
+  assert.equal(buildUrl(model), 'https://example.com/a/b');
+});
+
+test('moveEntry reorders query params', () => {
+  const after = edit('https://example.com/p?a=1&b=2&c=3', m => moveEntry(m, 0, 2));
+  assert.equal(after, 'https://example.com/p?b=2&c=3&a=1');
+});
+
+test('moveEntry preserves raw encoding of each entry', () => {
+  const after = edit('https://example.com/p?q=hello%20world&x=1', m => moveEntry(m, 1, 0));
+  assert.equal(after, 'https://example.com/p?x=1&q=hello%20world');
+});
+
+test('insertSegment at 0 pushes the rest right', () => {
+  const after = edit('https://example.com/b/c', m => insertSegment(m, 0, 'a'));
+  assert.equal(after, 'https://example.com/a/b/c');
+});
+
+test('insertSegment in the middle keeps the trailing slash', () => {
+  const after = edit('https://example.com/a/c/', m => insertSegment(m, 1, 'b'));
+  assert.equal(after, 'https://example.com/a/b/c/');
+});
+
+test('insertSegment at a too-large index appends to the end', () => {
+  const after = edit('https://example.com/a', m => insertSegment(m, 99, 'b'));
+  assert.equal(after, 'https://example.com/a/b');
+});
+
+test('insertSegment rejects a blank segment', () => {
+  const model = parseUrl('https://example.com/a');
+  assert.deepEqual(insertSegment(model, 0, '   '), { ok: false, error: BLANK_SEGMENT });
+  assert.equal(buildUrl(model), 'https://example.com/a');
+});
+
+test('insertEntry inserts a query param at a position', () => {
+  const after = edit('https://example.com/p?a=1&c=3', m => insertEntry(m, 1, 'b', '2'));
+  assert.equal(after, 'https://example.com/p?a=1&b=2&c=3');
+});
+
+test('insertEntry on a URL with no query adds the ?', () => {
+  const after = edit('https://example.com/p', m => insertEntry(m, 0, 'a', 'v'));
+  assert.equal(after, 'https://example.com/p?a=v');
+});
+
+test('insertEntry rejects a blank key', () => {
+  const model = parseUrl('https://example.com/p?a=1');
+  assert.deepEqual(insertEntry(model, 0, '', 'v'), { ok: false, error: BLANK_KEY });
+  assert.equal(buildUrl(model), 'https://example.com/p?a=1');
 });
 
 test('an empty path segment is preserved rather than collapsed', () => {

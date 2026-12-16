@@ -402,6 +402,82 @@ body {
 .prow-add-plus svg { width: 14px; height: 14px; }
 .prow-add-label { font-weight: 500; }
 
+/* --- Drag handle on a row --- */
+.prow-list { display: flex; flex-direction: column; gap: 4px; }
+.prow-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+  margin-right: -2px;
+  color: var(--surface2);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.18s, color 0.12s;
+  flex-shrink: 0;
+}
+.prow-handle svg { width: 12px; height: 12px; display: block; }
+.prow:hover .prow-handle { opacity: 1; }
+.prow-handle:hover { color: var(--mauve); }
+.prow-handle:active { cursor: grabbing; }
+.prow.dragging { opacity: 0.4; }
+.prow.drop-before { box-shadow: 0 -2px 0 0 var(--mauve); }
+.prow.drop-after { box-shadow: 0 2px 0 0 var(--mauve); }
+
+/* --- Hover-plus between rows --- */
+.prow-gap {
+  position: relative;
+  height: 4px;
+  transition: height 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.prow-gap-line {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 0;
+  height: 1px;
+  background: var(--surface1);
+  border-radius: 1px;
+  transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.prow-gap-pill {
+  position: relative;
+  background: var(--mantle);
+  color: var(--muted);
+  border: 1px solid var(--surface0);
+  border-radius: 999px;
+  padding: 2px 10px 2px 7px;
+  font-size: 11px;
+  font-family: var(--ui-font);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.22s, transform 0.22s, color 0.14s, border-color 0.14s;
+}
+.prow-gap-pill svg { width: 11px; height: 11px; }
+.prow-gap.armed { height: 22px; }
+.prow-gap.armed .prow-gap-line { width: 80%; background: var(--surface2); }
+.prow-gap.armed .prow-gap-pill {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  color: var(--mauve);
+}
+.prow-gap-pill:hover {
+  background: var(--surface0);
+  border-color: var(--mauve);
+}
+
 /* --- Full-URL edit (triple-click on a part) --- */
 input.full-url-input {
   width: 100%;

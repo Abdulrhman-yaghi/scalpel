@@ -354,6 +354,26 @@ export function addSegment(model, text) {
   return OK;
 }
 
+/** Insert a new path segment at `index`, pushing the rest right. Blank is rejected. */
+export function insertSegment(model, index, text) {
+  const trimmed = text.trim();
+  if (trimmed === '') return reject(BLANK_SEGMENT);
+  const i = Math.max(0, Math.min(index, model.segments.length));
+  model.segments.splice(i, 0, { raw: encodeSegment(trimmed), text: trimmed });
+  return OK;
+}
+
+/** Move a path segment from `from` to `to` (both post-move positions). */
+export function moveSegment(model, from, to) {
+  const n = model.segments.length;
+  if (from < 0 || from >= n) return reject('Segment index out of range.');
+  const target = Math.max(0, Math.min(to, n - 1));
+  if (target === from) return OK;
+  const [item] = model.segments.splice(from, 1);
+  model.segments.splice(target, 0, item);
+  return OK;
+}
+
 /** Rename one query param. A blank key is rejected (F6). */
 export function setKey(model, index, text) {
   const trimmed = text.trim();
@@ -392,6 +412,32 @@ export function addEntry(model, key, value) {
     value,
   });
   model.hasQuery = true;
+  return OK;
+}
+
+/** Insert a new query param at `index`, pushing the rest right. Blank key is rejected. */
+export function insertEntry(model, index, key, value) {
+  const trimmedKey = key.trim();
+  if (trimmedKey === '') return reject(BLANK_KEY);
+  const i = Math.max(0, Math.min(index, model.entries.length));
+  model.entries.splice(i, 0, {
+    rawKey: encodeQueryPart(trimmedKey),
+    rawValue: encodeQueryPart(value),
+    key: trimmedKey,
+    value,
+  });
+  model.hasQuery = true;
+  return OK;
+}
+
+/** Move a query entry from `from` to `to` (both post-move positions). */
+export function moveEntry(model, from, to) {
+  const n = model.entries.length;
+  if (from < 0 || from >= n) return reject('Entry index out of range.');
+  const target = Math.max(0, Math.min(to, n - 1));
+  if (target === from) return OK;
+  const [item] = model.entries.splice(from, 1);
+  model.entries.splice(target, 0, item);
   return OK;
 }
 
