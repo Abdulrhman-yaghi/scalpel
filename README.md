@@ -1,15 +1,24 @@
 # Scalpel
 
-<!--
-Store badges go here once the listings are live, for example:
+[![CI](https://github.com/alvarotroya/scalpel/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarotroya/scalpel/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/alvarotroya/scalpel)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/alvarotroya/scalpel)](https://github.com/alvarotroya/scalpel/releases/latest)
+<!-- Once the Chrome Web Store listing is live:
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/<id>)](https://chromewebstore.google.com/detail/<id>)
-[![Firefox Add-ons](https://img.shields.io/amo/v/<slug>)](https://addons.mozilla.org/firefox/addon/<slug>/)
 -->
 
-A browser extension for Chrome, Edge and Firefox that shows the current tab's
-URL split into its parts, so you can copy, edit, insert or delete one part
-without retyping the rest. It has no runtime dependencies beyond a vendored
-date picker.
+A browser extension for Chrome, Edge and Firefox that splits the current tab's URL into its parts, so you can copy, edit, insert, reorder or delete one part without retyping the rest.
+
+![Changing a parameter, picking a date and deleting a path segment in the Scalpel popup](docs/media/demo.gif)
+
+[![Try it in your browser](https://img.shields.io/badge/Try_it-in_your_browser-8839ef?style=for-the-badge)](https://alvarotroya.github.io/scalpel/)
+[![Install: load unpacked](https://img.shields.io/badge/Install-load_unpacked-1e66f5?style=for-the-badge)](#install-from-source)
+<!-- Once the listings are live:
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-install-1e66f5?style=for-the-badge)](https://chromewebstore.google.com/detail/<id>)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-install-ff7139?style=for-the-badge)](https://addons.mozilla.org/firefox/addon/<slug>/)
+-->
+
+It has no runtime dependencies beyond a vendored date picker.
 
 ## Features
 

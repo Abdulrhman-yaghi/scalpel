@@ -8,6 +8,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- README: a one-line summary, the demo GIF, a link to the live demo and the
+  CI, licence and release badges at the top.
 - Renamed from Snatch URL to Scalpel. The Firefox add-on id is now
   `scalpel@alvarotroya.github.io`. Saved settings are kept: the storage key
   did not change.
