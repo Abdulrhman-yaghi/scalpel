@@ -1,4 +1,4 @@
-// Snatch URL - settings.test.js
+// Scalpel - settings.test.js
 //
 // Run with `npm test` (node --test, no dependencies).
 //
@@ -16,6 +16,12 @@ import {
   loadSettings,
   saveSettings,
 } from './settings.js';
+
+// --- storage key ---
+
+test('STORAGE_KEY stays "settings" so saved settings survive the rename', () => {
+  assert.equal(STORAGE_KEY, 'settings');
+});
 
 // --- normalizeSettings ---
 

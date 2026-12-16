@@ -1,4 +1,4 @@
-// Snatch URL - value-inspect.test.js
+// Scalpel - value-inspect.test.js
 //
 // One case per kind of value the inspector recognises, and the cases where
 // it must keep its hands off: a plain value is returned as-is.

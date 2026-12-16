@@ -1,4 +1,4 @@
-// Snatch URL - popup.js
+// Scalpel - popup.js
 //
 // One URL bar. Every part has a copy and an edit affordance. Editing a part
 // navigates the tab to the new URL; nothing is staged. The hover style shows
@@ -1404,7 +1404,7 @@ function loadCurrentTab() {
       // Store, a page that has not finished loading). Not an error state:
       // the extension is working, just nothing to work on.
       setNotice(null);
-      showEmptyState('Snatch URL works on web pages.\nSwitch to an http or https tab.');
+      showEmptyState('Scalpel works on web pages.\nSwitch to an http or https tab.');
       return;
     }
     restricted = isRestrictedUrl(tab.url);

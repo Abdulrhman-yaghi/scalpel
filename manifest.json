@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Snatch URL",
+  "name": "Scalpel",
   "version": "1.0.0",
-  "description": "Edit the current tab's path segments and query parameters from a popup, and navigate to the result.",
+  "description": "Split the current tab's URL into its parts. Copy, edit, insert, reorder or delete one part and navigate to the result.",
   "permissions": [
     "activeTab",
     "storage"
@@ -17,7 +17,7 @@
         "default": "Ctrl+Shift+U",
         "mac": "Command+Shift+U"
       },
-      "description": "Open Snatch URL"
+      "description": "Open Scalpel"
     }
   },
   "icons": {
@@ -35,7 +35,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "snatch-url@alvarotroya.github.io",
+      "id": "scalpel@alvarotroya.github.io",
       "strict_min_version": "115.0"
     }
   }

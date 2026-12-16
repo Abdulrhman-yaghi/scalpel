@@ -2,12 +2,12 @@
 
 Last updated: 2026-12-16
 
-This policy covers the Snatch URL browser extension for Chrome, Edge and
+This policy covers the Scalpel browser extension for Chrome, Edge and
 Firefox.
 
 ## Summary
 
-Snatch URL does not collect, transmit, sell or share any data. It has no
+Scalpel does not collect, transmit, sell or share any data. It has no
 server, no analytics and no third-party services.
 
 ## What the extension accesses
@@ -39,8 +39,8 @@ Uninstalling the extension removes its stored settings.
 ## Changes
 
 Changes to this policy are recorded in this file's history at
-<https://github.com/alvarotroya/snatch-url/commits/main/PRIVACY.md>.
+<https://github.com/alvarotroya/scalpel/commits/main/PRIVACY.md>.
 
 ## Contact
 
-Open an issue at <https://github.com/alvarotroya/snatch-url/issues>.
+Open an issue at <https://github.com/alvarotroya/scalpel/issues>.

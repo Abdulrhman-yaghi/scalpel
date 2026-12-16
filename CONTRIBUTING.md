@@ -1,4 +1,4 @@
-# Contributing to Snatch URL
+# Contributing to Scalpel
 
 Thanks for your interest. Bug reports, feature ideas and pull requests are
 welcome. By taking part you agree to follow the
@@ -22,7 +22,7 @@ the repository root and open <http://localhost:8000/docs/demo/>.
 
 ```sh
 npm test                          # unit tests (node --test)
-npm run package                   # builds dist/snatch-url-<version>.zip
+npm run package                   # builds dist/scalpel-<version>.zip
 npx web-ext lint --source-dir .   # Firefox add-on linter
 ```
 

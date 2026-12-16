@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Snatch URL · demo</title>
+<title>Scalpel · demo</title>
 <style>
 /* A mock browser around the REAL popup, so the second address bar can be
    tried in any browser with no extension installed. The popup itself is
@@ -259,18 +259,18 @@ body {
 
   <div id="browser">
     <div class="tabstrip">
-      <div class="tab on" id="tab-title">Snatch URL demo</div>
+      <div class="tab on" id="tab-title">Scalpel demo</div>
       <div class="tab">Docs</div>
       <div class="tab">Mail</div>
     </div>
     <div class="omnibar">
       <span class="omni-nav" aria-hidden="true">← → ⟳</span>
       <span class="omni-field"><span aria-hidden="true">🔒</span><span class="u" id="omni-url"></span></span>
-      <button class="ext-icon" id="icon-btn" title="Snatch URL - click to reopen the popup" aria-label="Open the Snatch URL popup">S</button>
+      <button class="ext-icon" id="icon-btn" title="Scalpel - click to reopen the popup" aria-label="Open the Scalpel popup">S</button>
     </div>
 
     <div id="page">
-      <h1>Snatch URL, the second address bar</h1>
+      <h1>Scalpel, the second address bar</h1>
       <p>
         The popup above is the extension's real <code>popup.html</code>, <code>popup.js</code> and
         <code>styles.css</code>, loaded from the repository root and given a fake tab to work on.
@@ -317,7 +317,7 @@ body {
     </div>
 
     <div id="popup">
-      <iframe id="popup-frame" title="Snatch URL popup" allow="clipboard-write"></iframe>
+      <iframe id="popup-frame" title="Scalpel popup" allow="clipboard-write"></iframe>
     </div>
 
     <div id="options" class="closed">
@@ -326,7 +326,7 @@ body {
         <span class="grow"></span>
         <button type="button" id="options-close">close</button>
       </div>
-      <iframe id="options-frame" title="Snatch URL settings"></iframe>
+      <iframe id="options-frame" title="Scalpel settings"></iframe>
     </div>
   </div>
 </div>

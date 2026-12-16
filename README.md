@@ -1,4 +1,4 @@
-# Snatch URL
+# Scalpel
 
 <!--
 Store badges go here once the listings are live, for example:
@@ -67,7 +67,7 @@ Load it from a clone of this repository.
 2. Open `chrome://extensions/` (or `edge://extensions/`).
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and select the repository folder.
-5. Pin **Snatch URL** to the toolbar.
+5. Pin **Scalpel** to the toolbar.
 
 After changing a file, click the reload button on the extension's card.
 
@@ -90,7 +90,7 @@ and `zip`. There is nothing to install: the project has no npm dependencies.
 
 ```sh
 npm test          # runs node --test over the *.test.js files
-npm run package   # builds dist/snatch-url-<version>.zip
+npm run package   # builds dist/scalpel-<version>.zip
 npx web-ext lint --source-dir .   # Firefox add-on linter
 ```
 

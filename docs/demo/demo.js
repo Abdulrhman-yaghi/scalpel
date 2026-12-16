@@ -1,4 +1,4 @@
-// Snatch URL - docs/demo/demo.js
+// Scalpel - docs/demo/demo.js
 //
 // The mock browser around the real popup: a fake tab, a stub for the three
 // chrome.tabs calls popup.js makes, a stub for chrome.storage with a sample
@@ -49,7 +49,7 @@ function showTab() {
   try {
     $('tab-title').textContent = new URL(tabUrl).hostname;
   } catch {
-    $('tab-title').textContent = 'Snatch URL demo';
+    $('tab-title').textContent = 'Scalpel demo';
   }
 }
 
@@ -59,7 +59,7 @@ function showTab() {
  * an in-memory store seeded with the sample group; and openOptionsPage.
  * `chrome.runtime.lastError` stays undefined, so nothing is ever refused.
  */
-window.snatchDemo = {
+window.scalpelDemo = {
   chromeStub() {
     return {
       runtime: {
@@ -107,7 +107,7 @@ async function openPopup() {
   const doc = popupHtml
     .replace('href="styles.css"', 'href="../../styles.css"')
     .replace('src="popup.js"', 'src="../../popup.js"')
-    .replace('<head>', '<head><script>window.chrome = parent.snatchDemo.chromeStub();<' + '/script>');
+    .replace('<head>', '<head><script>window.chrome = parent.scalpelDemo.chromeStub();<' + '/script>');
   const frame = $('popup-frame');
   $('popup').classList.remove('closed');
   frame.srcdoc = doc;
@@ -133,7 +133,7 @@ async function openOptions() {
   const doc = optionsHtml
     .replace('href="styles.css"', 'href="../../styles.css"')
     .replace('src="options.js"', 'src="../../options.js"')
-    .replace('<head>', '<head><script>window.chrome = parent.snatchDemo.chromeStub();<' + '/script>');
+    .replace('<head>', '<head><script>window.chrome = parent.scalpelDemo.chromeStub();<' + '/script>');
   $('options').classList.remove('closed');
   $('options-frame').srcdoc = doc;
 }

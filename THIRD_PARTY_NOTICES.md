@@ -1,6 +1,6 @@
 # Third-party notices
 
-Snatch URL is MIT-licensed (see [LICENSE](LICENSE)). It ships the following
+Scalpel is MIT-licensed (see [LICENSE](LICENSE)). It ships the following
 third-party code and artwork.
 
 ## Cally 0.8.0

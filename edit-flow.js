@@ -1,4 +1,4 @@
-// Snatch URL - edit-flow.js
+// Scalpel - edit-flow.js
 //
 // Pure decision logic for an edit session on a URL part. Given what the user
 // typed, whether they pressed Enter or Escape, and the original token text,

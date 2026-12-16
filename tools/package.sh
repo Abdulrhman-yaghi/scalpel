@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/snatch-url-<version>.zip for the Chrome Web Store and Firefox AMO.
+# Builds dist/scalpel-<version>.zip for the Chrome Web Store and Firefox AMO.
 # Only the files listed in FILES are packed. A new runtime file must be added
 # here, or the check below fails the build.
 set -euo pipefail
@@ -52,7 +52,7 @@ for f in "${FILES[@]}"; do
 done
 [[ $missing -eq 0 ]] || exit 1
 
-out="dist/snatch-url-${manifest_version}.zip"
+out="dist/scalpel-${manifest_version}.zip"
 mkdir -p dist
 rm -f "$out"
 zip -q -X "$out" "${FILES[@]}"

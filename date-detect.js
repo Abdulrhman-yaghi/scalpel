@@ -1,4 +1,4 @@
-// Snatch URL - date-detect.js
+// Scalpel - date-detect.js
 //
 // Detects whether a query-param value looks like a date, so the popup can swap
 // its text input for a native date / datetime picker when the user edits it.
