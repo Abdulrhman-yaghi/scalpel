@@ -1,0 +1,75 @@
+import type { Page } from '@playwright/test';
+import { expect, row, rows, test } from './fixtures';
+
+async function typeOver(popup: Page, label: string | RegExp, text: string) {
+  const input = popup.getByRole('textbox', { name: label });
+  await expect(input).toBeFocused();
+  await input.fill(text);
+  await input.press('Enter');
+}
+
+test.describe('insert', () => {
+  test('Add segment appends a path segment', async ({ openPopup, site }) => {
+    const { popup, target } = await openPopup(`${site}/api?x=1`);
+    await popup.getByTestId('add-segment').click();
+    await typeOver(popup, 'Edit path segment 2', 'v2');
+    await expect(target).toHaveURL(`${site}/api/v2?x=1`);
+  });
+
+  test('Add parameter appends a query parameter', async ({ openPopup, site }) => {
+    const { popup, target } = await openPopup(`${site}/api?x=1`);
+    await popup.getByTestId('add-parameter').click();
+    await typeOver(popup, 'Edit name of parameter 2', 'y');
+    await expect(target).toHaveURL(`${site}/api?x=1&y=`);
+  });
+
+  test('an Add left as its placeholder changes nothing', async ({ openPopup, site }) => {
+    const url = `${site}/api?x=1`;
+    const { popup, target } = await openPopup(url);
+    await popup.getByTestId('add-segment').click();
+    await popup.getByRole('textbox', { name: 'Edit path segment 2' }).press('Enter');
+    await expect(rows(popup, 'row-seg')).toHaveCount(1);
+    await expect(target).toHaveURL(url);
+  });
+
+  test('Insert here between two segments inserts at that place', async ({ openPopup, site }) => {
+    const { popup, target } = await openPopup(`${site}/a/c`);
+    const gap = popup.getByRole('list', { name: 'Parameters' }).getByTestId('insert-gap').first();
+    await gap.hover();
+    await gap.getByRole('button', { name: 'Insert here' }).click();
+    await typeOver(popup, 'Edit path segment 2', 'b');
+    await expect(target).toHaveURL(`${site}/a/b/c`);
+  });
+
+  test('Insert here between two parameters inserts at that place', async ({ openPopup, site }) => {
+    const { popup, target } = await openPopup(`${site}/?a=1&c=3`);
+    // The path is empty, so the only gap is the one between the two parameters.
+    const gap = popup.getByTestId('insert-gap');
+    await gap.hover();
+    await gap.getByRole('button', { name: 'Insert here' }).click();
+    await typeOver(popup, 'Edit name of parameter 2', 'b');
+    await expect(target).toHaveURL(`${site}/?a=1&b=&c=3`);
+  });
+});
+
+test.describe('reorder by drag', () => {
+  test('path segments', async ({ openPopup, site }) => {
+    const { popup, target } = await openPopup(`${site}/a/b/c`);
+    await row(popup, 'row-seg', 'c').hover();
+    await row(popup, 'row-seg', 'c')
+      .getByRole('button', { name: 'Drag to reorder' })
+      .dragTo(row(popup, 'row-seg', 'a'), { targetPosition: { x: 40, y: 2 } });
+    await expect(target).toHaveURL(`${site}/c/a/b`);
+  });
+
+  test('query parameters', async ({ openPopup, site }) => {
+    const { popup, target } = await openPopup(`${site}/?a=1&b=2&c=3`);
+    await row(popup, 'row-param', '1').hover();
+    const lastRow = row(popup, 'row-param', '3');
+    const box = await lastRow.boundingBox();
+    await row(popup, 'row-param', '1')
+      .getByRole('button', { name: 'Drag to reorder' })
+      .dragTo(lastRow, { targetPosition: { x: 40, y: (box?.height ?? 20) - 2 } });
+    await expect(target).toHaveURL(`${site}/?b=2&c=3&a=1`);
+  });
+});

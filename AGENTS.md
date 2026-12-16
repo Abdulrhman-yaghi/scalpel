@@ -27,8 +27,22 @@ hand-edit the PNGs.
   the allowlist.
 - `npx web-ext lint --source-dir .` is the Firefox pre-flight. `web-ext` stays
   an `npx` call, never a dependency.
+- `npm run test:e2e` builds `.output-e2e/chrome-mv3` with `tools/build-e2e.sh`
+  and runs the Playwright suite in `tests/e2e/`.
 - CI (`.github/workflows/ci.yml`) runs tests, packaging and `web-ext lint` on
-  the packaged zip.
+  the packaged zip (job `build`) and the end-to-end suite (job `e2e`).
+
+## End-to-end tests
+
+`tools/build-e2e.sh` unpacks the store zip and adds two things to its
+manifest: the `tabs` permission and a fixed `key` from
+`tests/e2e/extension-key.txt`, so the extension id is known up front. With
+`tabs` granted, `popup.js` accepts `popup.html?tabId=N` and works on tab N
+instead of the active tab; without it the parameter is ignored. The fixture in
+`tests/e2e/fixtures.ts` opens a page on a local server, then the popup in
+another tab pointed at it, and asserts on the real tab URL. Tests select by
+role, label or `data-testid` only; they are the behaviour contract for any
+refactor.
 
 ## The URL model invariant
 

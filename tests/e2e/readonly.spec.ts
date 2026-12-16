@@ -1,0 +1,28 @@
+import { clearClipboard, clipboard, expect, test, urlBar } from './fixtures';
+
+test('a chrome:// page is read-only but copyable', async ({ openPopup }) => {
+  const { popup } = await openPopup('chrome://version/');
+  await expect(popup.getByRole('note')).toHaveText('chrome:// pages are read-only. Parts are still copyable.');
+  await expect(popup.getByRole('button', { name: 'Edit full URL' })).toHaveCount(0);
+  await expect(popup.getByRole('list', { name: 'Parameters' }).getByRole('listitem')).toHaveCount(0);
+
+  await clearClipboard(popup);
+  await popup.getByRole('button', { name: 'Copy URL' }).click();
+  await expect.poll(() => clipboard(popup)).toBe('chrome://version/');
+});
+
+test('editing a part on a read-only page is refused', async ({ openPopup }) => {
+  const { popup, target } = await openPopup('chrome://version/');
+  await urlBar(popup).getByRole('button', { name: /^host: / }).dblclick();
+  await expect(popup.getByRole('textbox')).toHaveCount(0);
+  await expect(target).toHaveURL('chrome://version/');
+});
+
+test('a hovered part on a read-only page offers only Copy', async ({ openPopup }) => {
+  const { popup } = await openPopup('chrome://version/');
+  await urlBar(popup).getByRole('button', { name: /^host: / }).hover();
+  const tray = popup.getByTestId('part-tray');
+  await expect(tray).toHaveAttribute('role', 'toolbar');
+  await expect(tray.getByRole('button')).toHaveCount(1);
+  await expect(tray.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+});

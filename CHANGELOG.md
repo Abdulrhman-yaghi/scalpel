@@ -14,6 +14,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- End-to-end tests (Playwright, Chromium) that load the real extension and
+  cover every popup and options feature. CI runs them in the `e2e` job.
 - `npm run package` builds the store zip from an allowlist of runtime files.
 - Continuous integration: tests, packaging and `web-ext lint` on every pull
   request.

@@ -10,3 +10,8 @@ Thumbs.db
 *.zip
 dist/
 node_modules/
+
+# End-to-end tests
+.output-e2e/
+test-results/
+playwright-report/

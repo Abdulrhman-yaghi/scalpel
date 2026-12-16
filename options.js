@@ -71,6 +71,7 @@ function themeCard(id, label, kind, current, palette) {
   input.type = 'radio';
   input.name = 'theme';
   input.value = id;
+  input.dataset.testid = `theme-${id}`;
   input.checked = id === current;
   input.addEventListener('change', () => {
     document.documentElement.dataset.theme = id;

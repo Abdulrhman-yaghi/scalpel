@@ -313,8 +313,8 @@ function renderParams() {
       });
     }
     panel.append(list);
-    if (sec.add === 'seg') panel.append(makeAddRow('Add segment', addPathSegment));
-    if (sec.add === 'param') panel.append(makeAddRow('Add parameter', addQueryParam));
+    if (sec.add === 'seg') panel.append(makeAddRow('Add segment', 'add-segment', addPathSegment));
+    if (sec.add === 'param') panel.append(makeAddRow('Add parameter', 'add-parameter', addQueryParam));
   }
 }
 
@@ -330,6 +330,7 @@ function renderParams() {
  */
 function makeGap(role, index) {
   const gap = el('div', 'prow-gap');
+  gap.dataset.testid = 'insert-gap';
   gap.dataset.role = role;
   gap.dataset.index = String(index);
   const g = (settings && settings.gap) || DEFAULT_SETTINGS.gap;
@@ -376,8 +377,9 @@ function startInsert(role, index) {
   }
 }
 
-function makeAddRow(label, run) {
+function makeAddRow(label, testid, run) {
   const row = el('button', 'prow prow-add');
+  row.dataset.testid = testid;
   row.type = 'button';
   row.setAttribute('role', 'listitem');
   const plus = el('span', 'prow-add-plus');
@@ -424,6 +426,7 @@ function addQueryParam() {
 function makeHostRow(scheme, userinfo, host, port) {
   const row = el('div', 'prow prow-host');
   row.setAttribute('role', 'listitem');
+  row.dataset.testid = 'row-host';
   if (scheme) row.append(el('span', 'prow-scheme', scheme.raw));
   if (userinfo) row.append(el('span', 'prow-userinfo', userinfo.raw));
   row.append(makeRowPart(host));
@@ -435,6 +438,7 @@ function makeHostRow(scheme, userinfo, host, port) {
 function makePathRow(s, index, role) {
   const row = el('div', 'prow prow-path');
   row.setAttribute('role', 'listitem');
+  row.dataset.testid = role === 'seg' ? 'row-seg' : 'row-hashseg';
   if (!restricted && role === 'seg') attachDrag(row, 'seg', index);
   row.append(el('span', 'prow-sep', '/'));
   row.append(makeRowPart(s));
@@ -445,6 +449,7 @@ function makePathRow(s, index, role) {
 function makeParamRow(k, v, index, role) {
   const row = el('div', 'prow');
   row.setAttribute('role', 'listitem');
+  row.dataset.testid = role === 'key' ? 'row-param' : 'row-hashparam';
   if (!restricted && role === 'key') attachDrag(row, 'key', index);
   row.append(makeRowPart(k));
   if (v) {
@@ -670,6 +675,7 @@ function showTrayFor(t, anchor, opts = {}) {
   const asMenu = !restricted && style === 'menu';
   tray = el('div', `pt-tray${asMenu ? ' menu' : ''}`);
   tray.dataset.id = t.id;
+  tray.dataset.testid = 'part-tray';
   tray.dataset.container = containerId;
   tray.setAttribute('role', asMenu ? 'menu' : 'toolbar');
   tray.addEventListener('mouseenter', cancelTrayHide);
@@ -1054,6 +1060,7 @@ function quickRangesFor(dateInfo) {
  */
 function buildDateTimePopover(input, token, dateInfo, onPick) {
   const popover = el('div', 'date-popover gf-pop');
+  popover.dataset.testid = 'date-popover';
   const kind = dateInfo.kind;
   const ranges = quickRangesFor(dateInfo);
   const { date: initDate, time: initTime } = splitDateTime(token.text, kind);
@@ -1388,8 +1395,23 @@ function bindContainer(container, { arrows }) {
 
 // --- Tab ---
 
+/**
+ * The tab the popup works on: the active tab. The end-to-end build (which
+ * adds the `tabs` permission) also accepts `popup.html?tabId=N`, so a test
+ * can open the popup as an ordinary tab and point it at another one.
+ */
+function withTargetTab(callback) {
+  const perms = chrome.runtime.getManifest?.().permissions || [];
+  const override = Number(new URLSearchParams(location.search).get('tabId'));
+  if (perms.includes('tabs') && Number.isInteger(override) && override > 0) {
+    chrome.tabs.get(override, tab => callback(chrome.runtime.lastError ? undefined : tab));
+    return;
+  }
+  chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => callback(tab));
+}
+
 function navigate(url) {
-  chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+  withTargetTab(tab => {
     if (chrome.runtime.lastError || !tab) { showError(CANNOT_EDIT); return; }
     chrome.tabs.update(tab.id, { url }, () => {
       if (chrome.runtime.lastError) showError(CANNOT_EDIT);
@@ -1398,7 +1420,7 @@ function navigate(url) {
 }
 
 function loadCurrentTab() {
-  chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+  withTargetTab(tab => {
     if (!tab || !tab.url) {
       // A tab the extension cannot read (chrome's own pages, the Web
       // Store, a page that has not finished loading). Not an error state:

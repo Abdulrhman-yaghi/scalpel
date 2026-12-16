@@ -88,14 +88,14 @@
       <p>
         Saved as you type and applied after the theme, so a <code>:root</code> override here wins over any theme. Up to <span id="css-limit"></span> characters.
       </p>
-      <textarea id="customCss" class="opts-textarea" spellcheck="false" rows="10" placeholder=":root {
+      <textarea id="customCss" class="opts-textarea" aria-label="Custom CSS" spellcheck="false" rows="10" placeholder=":root {
   --mauve: hotpink;
   --green: #a7f3d0;
 }
 .prow-badge { text-transform: lowercase; }"></textarea>
       <div class="opts-actions">
         <button id="clear-css" type="button" class="opts-btn-secondary">Clear</button>
-        <span id="summary" class="summary" role="status"></span>
+        <span id="summary" class="summary" role="status" data-testid="save-status"></span>
       </div>
       <details class="opts-vars">
         <summary>Variables you can override</summary>

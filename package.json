@@ -5,6 +5,11 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "test:e2e": "bash tools/build-e2e.sh && playwright test",
     "package": "bash tools/package.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12"
   }
 }
