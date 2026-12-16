@@ -1,4 +1,4 @@
-/* Snatch URL - styles.css
+/* Scalpel - styles.css
    One URL bar with per-part copy and edit. iOS feel: system font, generous
    padding, 14-16px rounded corners, soft shadows, no hard lines. The palette
    lives in theme-<name>.css, which overrides every var under [data-theme="x"]
@@ -878,7 +878,7 @@ input.type-over {
 
 /* ===== Options page =====
    A single scrollable column of sections, each section a surface card.
-   Tabbuf's layout, adapted to the snatch-url palette. */
+   Tabbuf's layout, adapted to the Scalpel palette. */
 body.options {
   width: auto;
   min-width: 360px;

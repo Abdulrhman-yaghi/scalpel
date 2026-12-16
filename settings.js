@@ -1,4 +1,4 @@
-// Snatch URL - settings.js
+// Scalpel - settings.js
 //
 // Appearance preferences: which palette the popup wears, how the per-part
 // actions are reached, and an optional custom-CSS block that applies after

@@ -21,7 +21,7 @@ hand-edit the PNGs.
 ## Commands
 
 - `npm test` runs `node --test` over the `*.test.js` files.
-- `npm run package` builds `dist/snatch-url-<version>.zip` from the allowlist in
+- `npm run package` builds `dist/scalpel-<version>.zip` from the allowlist in
   `tools/package.sh`. It fails if `manifest.json` and `package.json` versions
   differ or a packed file references an unpacked one. Add new runtime files to
   the allowlist.

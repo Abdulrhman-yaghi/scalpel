@@ -1,4 +1,4 @@
-// Snatch URL - url-tokens.js
+// Scalpel - url-tokens.js
 //
 // A map from each part of a URL to the exact character range it occupies in
 // the URL string. Selecting a part, highlighting it in place, copying a piece

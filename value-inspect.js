@@ -1,4 +1,4 @@
-// Snatch URL - value-inspect.js
+// Scalpel - value-inspect.js
 //
 // What a value really is, peeled one layer at a time: percent-encoding, then
 // base64, then JSON, plus a JWT and a nested URL recognised on the way. The

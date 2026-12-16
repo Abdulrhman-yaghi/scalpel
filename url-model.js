@@ -1,4 +1,4 @@
-// Snatch URL - url-model.js
+// Scalpel - url-model.js
 //
 // A raw-preserving URL model.
 //

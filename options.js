@@ -1,4 +1,4 @@
-// Snatch URL - options.js
+// Scalpel - options.js
 //
 // A single-column settings page served in its own tab (see manifest.json's
 // `options_ui.open_in_tab`). Every control saves itself: a theme card on

@@ -1,4 +1,4 @@
-// Snatch URL - themes.js
+// Scalpel - themes.js
 //
 // The popup and options page share one source of truth for colour themes:
 // each theme is a plain object with a palette, and `themeCss()` turns the

@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Renamed from Snatch URL to Scalpel. The Firefox add-on id is now
+  `scalpel@alvarotroya.github.io`. Saved settings are kept: the storage key
+  did not change.
+
 ### Added
 
 - `npm run package` builds the store zip from an allowlist of runtime files.
@@ -31,5 +37,5 @@ First version, loaded unpacked from source.
   tray style.
 - Ctrl+Shift+U (Cmd+Shift+U on macOS) keyboard shortcut.
 
-[Unreleased]: https://github.com/alvarotroya/snatch-url/commits/main
-[1.0.0]: https://github.com/alvarotroya/snatch-url/commits/main
+[Unreleased]: https://github.com/alvarotroya/scalpel/commits/main
+[1.0.0]: https://github.com/alvarotroya/scalpel/commits/main
