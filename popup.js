@@ -26,7 +26,8 @@ import {
 } from './url-model.js';
 import { plainText } from './value-inspect.js';
 import { DEFAULT_SETTINGS, loadSettings, THEMES } from './settings.js';
-import { parseDateValue, formatDateValue } from './date-detect.js';
+import { parseDateValue } from './date-detect.js';
+import { decideEditOutcome } from './edit-flow.js';
 
 const EDITABLE = new Set(['seg', 'key', 'val', 'host', 'hash', 'hashseg', 'hashkey', 'hashval']);
 const DELETABLE = new Set(['seg', 'key', 'val', 'hashseg', 'hashkey', 'hashval']);
@@ -477,22 +478,26 @@ function editPart(id, containerId = 'url-line') {
 
   let done = false;
   const finish = (go) => {
+    // Idempotency guard: Enter fires keydown AND blur on the same input, so
+    // without this both would run the outcome below.
     if (done) return;
-    if (!go) {
+    const outcome = decideEditOutcome({
+      go, initialText: t.text, inputText: input.value, dateInfo,
+    });
+    if (outcome.kind === 'keep-open') {
+      // A cleared picker returned '', which setValue would commit as `key=`.
+      // Stay in edit mode and let the user press Escape instead.
+      input.focus();
+      return;
+    }
+    if (outcome.kind === 'cancel' || outcome.kind === 'noop') {
       done = true;
       editing = null;
       render();
       return;
     }
-    if (dateInfo && input.value === '') {
-      // A cleared picker would send a blank value, which setValue would then
-      // commit as `key=`. That is not what clearing a date means, so keep
-      // the input open and let the user press Escape instead.
-      input.focus();
-      return;
-    }
-    const committed = dateInfo ? formatDateValue(dateInfo, input.value) : input.value;
-    const result = commitEdit(t, committed);
+    // commit
+    const result = commitEdit(t, outcome.text);
     if (!result.ok) {
       // The error toast has fired; keep the input open and re-select the
       // text so the user can fix the one bad character without retyping.
@@ -501,7 +506,9 @@ function editPart(id, containerId = 'url-line') {
     }
     done = true;
     editing = null;
-    if (!result.changed) { render(); return; }
+    // Dispose the input BEFORE navigating: otherwise the input stays in the
+    // DOM over a stale `done` flag, and the next Enter in it is silent.
+    render();
     navigate(buildUrl(model));
   };
   editing = { finish };
