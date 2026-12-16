@@ -101,14 +101,18 @@ Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` and
 3. Add or update tests, and run the checks above.
 4. For visible changes, check the popup by hand in at least one browser and
    add a screenshot to the pull request.
-5. Add an entry under Unreleased in [CHANGELOG.md](CHANGELOG.md) for
-   user-visible changes.
-6. Open the pull request against `main` and fill in the template. CI must
+5. Open the pull request against `main` and fill in the template. CI must
    pass before it is merged.
 
 ## Releases
 
-The version lives in `package.json` only; WXT copies it into the manifest.
-The maintainer bumps it, moves the Unreleased entries in `CHANGELOG.md` under
-the new version, and uploads the zips from `pnpm zip` and `pnpm zip:firefox`
-to the stores.
+Releases are automated with
+[release-please](https://github.com/googleapis/release-please). It keeps a
+release pull request open that collects the Conventional Commits merged to
+`main`: `feat` bumps the minor version, `fix` the patch version, and a `!` or
+`BREAKING CHANGE:` footer the major version. Merging that pull request tags
+`vX.Y.Z`, bumps `package.json` (WXT copies the version into the manifest),
+updates [CHANGELOG.md](CHANGELOG.md) and creates a GitHub Release. The
+release workflow then attaches the Chrome zip, the Firefox zip, the Firefox
+sources zip, `SHA256SUMS` and build provenance to it. The maintainer uploads
+the zips to the stores by hand.
