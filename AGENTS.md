@@ -217,15 +217,16 @@ Beware `pkill -f` patterns that also match your own shell's command line.
 
 ## Narrow viewports
 
-`body` keeps `width: 800px` because a desktop popup sizes its bubble from the
-document's intrinsic width, and `max-width: 100%` does not enter that measurement:
-Chromium 153 and Firefox 140 both still open the installed popup at 800 on a short
-URL. A narrower viewport (Firefox for Android, the demo on a phone) does shrink the
-shell, and the media tiers at the end of `styles.css` take over there: under 800, 44
-px targets; under 600, tighter padding. Since the UI is now one URL line and a
-floating tray, there is no wide-to-stacked transition to worry about. Verify a
-narrow width with the demo's stub in a full-width frame resized by the driver, never
-by resizing the installed popup.
+`html` and `body` both carry `width: 800px`, and `body` also carries `min-width:
+800px`. A desktop popup sizes its bubble from the document's intrinsic width:
+on a tab the extension cannot read (`chrome://`, the Web Store, the new-tab
+page) there is no URL text to pull the bar wide, and without the min-width
+Chromium opens the popup at roughly the longest word's width. A narrower
+viewport (Firefox for Android, the demo on a phone) does shrink the shell, and
+the media tiers at the end of `styles.css` take over there by resetting
+`width` and `min-width` to `auto`: under 800, 44 px targets; under 600, tighter
+padding. Verify a narrow width with the demo's stub in a full-width frame
+resized by the driver, never by resizing the installed popup.
 
 ## Maintaining this file
 

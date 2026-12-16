@@ -326,11 +326,20 @@ function copyPart(t, mode = 'raw') {
 
 /** Copy the URL truncated to the end of this part. Length is in characters,
  * so `?from=2026-01-15` and `#/users/42` copy through the matched part's
- * raw bytes without re-encoding anything. */
+ * raw bytes without re-encoding anything. Every editable part inside the
+ * copied range flashes at once so the user sees the whole prefix that
+ * landed on the clipboard, not just the one they clicked. */
 function copyUntilHere(t) {
   if (!t) return;
   copyToClipboard(tok.text.slice(0, t.end));
-  for (const node of document.querySelectorAll(`.pt[data-id="${CSS.escape(t.id)}"]`)) flash(node);
+  const inRange = new Set(
+    tok.tokens.filter(x => !isPunct(x.role) && x.end <= t.end).map(x => x.id),
+  );
+  for (const id of inRange) {
+    for (const node of document.querySelectorAll(`.pt[data-id="${CSS.escape(id)}"]`)) {
+      flash(node);
+    }
+  }
 }
 
 // --- Floating tray ---
@@ -722,8 +731,11 @@ function navigate(url) {
 function loadCurrentTab() {
   chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
     if (!tab || !tab.url) {
-      setNotice("Snatch URL can't read this tab's URL.", 'error');
-      showEmptyState('Nothing to show here.\nTry a different tab.');
+      // A tab the extension cannot read (chrome's own pages, the Web
+      // Store, a page that has not finished loading). Not an error state:
+      // the extension is working, just nothing to work on.
+      setNotice(null);
+      showEmptyState('Snatch URL works on web pages.\nSwitch to an http or https tab.');
       return;
     }
     restricted = isRestrictedUrl(tab.url);

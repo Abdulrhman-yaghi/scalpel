@@ -15,12 +15,15 @@
 
 html, body { height: auto; }
 
+html { width: 800px; }
+
 body {
   font-family: var(--ui-font);
   font-size: 16px;
   background: var(--base);
   color: var(--text);
   width: 800px;
+  min-width: 800px;
   max-width: 100%;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
@@ -338,7 +341,8 @@ input.type-over {
 
 /* --- Narrow viewports: keep 44px tap targets on a touch screen --- */
 @media (max-width: 599px) {
-  body { width: auto; }
+  html { width: auto; }
+  body { width: auto; min-width: 0; }
   #app { padding: 12px 12px 100px; }
   #url-line { font-size: 17px; line-height: 1.6; padding: 12px 14px; }
   .pt-btn { min-width: 44px; min-height: 44px; font-size: 17px; padding: 8px 10px; }
