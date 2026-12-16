@@ -127,11 +127,14 @@ function makeGap(app: App, role: Role, index: number): HTMLDivElement {
   return gap;
 }
 
-function makeAddRow(label: string, testid: string, run: () => void): HTMLButtonElement {
+// The list item wraps the button so the control keeps its button role.
+function makeAddRow(label: string, testid: string, run: () => void): HTMLDivElement {
+  const item = el('div', 'prow-add-item');
+  item.setAttribute('role', 'listitem');
   const row = el('button', 'prow prow-add');
   row.dataset.testid = testid;
   row.type = 'button';
-  row.setAttribute('role', 'listitem');
+  item.append(row);
   const plus = el('span', 'prow-add-plus');
   plus.innerHTML = ICON.plus;
   row.append(plus);
@@ -140,7 +143,7 @@ function makeAddRow(label: string, testid: string, run: () => void): HTMLButtonE
     e.stopPropagation();
     run();
   });
-  return row;
+  return item;
 }
 
 function makeHostRow(app: App, scheme: Token | undefined, userinfo: Token | undefined, host: Token, port: Token | undefined) {
