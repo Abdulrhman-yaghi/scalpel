@@ -39,7 +39,14 @@ export default defineConfig({
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {
-            gecko: { id: 'scalpel@alvarotroya.github.io', strict_min_version: '115.0' },
+            gecko: {
+              id: 'scalpel@alvarotroya.github.io',
+              // 140 is the first version that reads data_collection_permissions.
+              strict_min_version: '140.0',
+              data_collection_permissions: { required: ['none'] },
+            },
+            // Firefox for Android reads data_collection_permissions from 142.
+            gecko_android: { strict_min_version: '142.0' },
           },
         }
       : {}),

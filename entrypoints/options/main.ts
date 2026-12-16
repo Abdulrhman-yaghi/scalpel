@@ -263,7 +263,10 @@ async function main(): Promise<void> {
 
   byId('open-shortcuts').addEventListener('click', (e) => {
     e.preventDefault();
-    if (chrome.tabs?.create) chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+    // Firefox has an API for its shortcut page; Chrome and Edge have a URL.
+    const commands = chrome.commands as typeof chrome.commands & { openShortcutSettings?: () => Promise<void> };
+    if (commands?.openShortcutSettings) commands.openShortcutSettings();
+    else if (chrome.tabs?.create) chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
   });
 
   await paintShortcut();

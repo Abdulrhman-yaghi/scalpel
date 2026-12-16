@@ -12,6 +12,7 @@ so you can copy, edit, insert, reorder or delete one of them.
 [![CI](https://github.com/alvarotroya/scalpel/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarotroya/scalpel/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/alvarotroya/scalpel)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/alvarotroya/scalpel)](https://github.com/alvarotroya/scalpel/releases/latest)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/alvarotroya/scalpel/badge)](https://scorecard.dev/viewer/?uri=github.com/alvarotroya/scalpel)
 <!-- Once the Chrome Web Store listing is live:
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/<id>)](https://chromewebstore.google.com/detail/<id>)
 -->
