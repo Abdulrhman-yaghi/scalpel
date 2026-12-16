@@ -292,16 +292,24 @@ function makeAddRow(label, run) {
   return row;
 }
 
+/**
+ * "Add" flows are two-step: the model and the tab stay as they are until
+ * the user commits the typed-over placeholder. Cancelling (Escape, blur
+ * with the placeholder text unchanged) drops the pending row without
+ * touching the URL. A commit navigates in the usual path through the
+ * edit's finish handler.
+ */
 function addPathSegment() {
   if (restricted) return;
   const result = addSegment(model, 'new');
   if (!result.ok) { showError(result.error); return; }
   render();
-  navigate(buildUrl(model));
-  // After render, the new segment is the last `seg` token - open edit on it.
   const segs = tok.tokens.filter(x => x.role === 'seg');
   const last = segs[segs.length - 1];
-  if (last) { activeId = last.id; editPart(last.id, 'params'); }
+  if (!last) return;
+  activeId = last.id;
+  editPart(last.id, 'params');
+  if (editing) editing.fresh = { kind: 'seg', index: model.segments.length - 1, placeholder: 'new' };
 }
 
 function addQueryParam() {
@@ -309,10 +317,12 @@ function addQueryParam() {
   const result = addEntry(model, 'key', '');
   if (!result.ok) { showError(result.error); return; }
   render();
-  navigate(buildUrl(model));
   const keys = tok.tokens.filter(x => x.role === 'key');
   const last = keys[keys.length - 1];
-  if (last) { activeId = last.id; editPart(last.id, 'params'); }
+  if (!last) return;
+  activeId = last.id;
+  editPart(last.id, 'params');
+  if (editing) editing.fresh = { kind: 'key', index: model.entries.length - 1, placeholder: 'key' };
 }
 
 function makeHostRow(scheme, userinfo, host, port) {
@@ -720,8 +730,16 @@ function editPart(id, containerId = 'url-line') {
     // Idempotency guard: Enter fires keydown AND blur on the same input, so
     // without this both would run the outcome below.
     if (done) return;
+    // `editing.fresh` is set by the Add-row flow to say "this entry was
+    // just appended to the model as a placeholder; drop it on cancel so
+    // the tab's URL is never touched by an abandoned Add".
+    const fresh = editing && editing.fresh;
+    // An unedited placeholder counts as cancel, not commit: typing nothing
+    // over "new" / "key" should not commit that string to the URL.
+    const unchangedPlaceholder = fresh && input.value === fresh.placeholder;
     const outcome = decideEditOutcome({
-      go, initialText: t.text, inputText: input.value, dateInfo,
+      go: go && !unchangedPlaceholder,
+      initialText: t.text, inputText: input.value, dateInfo,
     });
     if (outcome.kind === 'keep-open') {
       // A cleared picker returned '', which setValue would commit as `key=`.
@@ -732,6 +750,10 @@ function editPart(id, containerId = 'url-line') {
     if (outcome.kind === 'cancel' || outcome.kind === 'noop') {
       done = true;
       editing = null;
+      if (fresh) {
+        if (fresh.kind === 'seg') model.segments.splice(fresh.index, 1);
+        else if (fresh.kind === 'key') model.entries.splice(fresh.index, 1);
+      }
       closePopover();
       render();
       return;

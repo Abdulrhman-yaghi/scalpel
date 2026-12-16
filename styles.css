@@ -182,9 +182,26 @@ body {
   font-family: var(--mono-font);
   font-size: 14px;
   min-height: 38px;
+  min-width: 0;
+  overflow: hidden;
 }
 .prow:hover { border-color: var(--surface1); }
-.prow .pt { padding: 3px 6px; border-radius: 6px; }
+/* In a row, .pt becomes an inline-block that can shrink and ellipsize.
+   Without this a long query value pushes the row past the popup width,
+   which grows the whole popup window - every rebuild sized to the widest
+   row. The URL bar at top still scrolls horizontally (it's its own
+   container); only the vertical-list rows truncate. */
+.prow .pt {
+  padding: 3px 6px;
+  border-radius: 6px;
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
 .prow-eq { color: var(--surface2); }
 .prow-sep { color: var(--surface2); font-weight: 400; }
 .prow-path { gap: 2px; }
