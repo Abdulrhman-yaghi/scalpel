@@ -1,0 +1,38 @@
+// The tab the popup works on, and navigating it.
+
+/**
+ * Calls back with the tab the popup works on: the active tab. The end-to-end
+ * build (VITE_E2E=1, which also adds the `tabs` permission) accepts
+ * `popup.html?tabId=N`, so a test can open the popup as an ordinary tab and
+ * point it at another one. `chrome.runtime.lastError` is still readable inside
+ * the callback.
+ */
+export function withTargetTab(callback: (tab: chrome.tabs.Tab | undefined) => void): void {
+  if (import.meta.env.VITE_E2E === '1') {
+    const override = Number(new URLSearchParams(location.search).get('tabId'));
+    if (Number.isInteger(override) && override > 0) {
+      chrome.tabs.get(override, (tab) => callback(chrome.runtime.lastError ? undefined : tab));
+      return;
+    }
+  }
+  chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => callback(tab));
+}
+
+/** Navigates the target tab to `url`; `onError` runs when that is refused. */
+export function navigateTab(url: string, onError: () => void): void {
+  withTargetTab((tab) => {
+    if (chrome.runtime.lastError || tab?.id === undefined) {
+      onError();
+      return;
+    }
+    chrome.tabs.update(tab.id, { url }, () => {
+      if (chrome.runtime.lastError) onError();
+    });
+  });
+}
+
+export function openOptionsPage(): boolean {
+  if (!chrome.runtime?.openOptionsPage) return false;
+  chrome.runtime.openOptionsPage();
+  return true;
+}

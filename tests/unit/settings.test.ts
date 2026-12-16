@@ -1,0 +1,202 @@
+// Appearance preferences and the storage fallback from sync to local,
+// driven by a fake chrome object.
+
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { loadSettings, type StorageChrome, saveSettings } from '../../src/browser/storage';
+import {
+  CUSTOM_CSS_MAX,
+  DEFAULT_SETTINGS,
+  normalizeSettings,
+  type Settings,
+  STORAGE_KEY,
+} from '../../src/core/settings';
+
+// --- storage key ---
+
+test('STORAGE_KEY stays "settings" so saved settings survive the rename', () => {
+  assert.equal(STORAGE_KEY, 'settings');
+});
+
+// --- normalizeSettings ---
+
+const DEFAULT_CLICKS = { single: 'copy', double: 'edit', triple: 'edit-full-url' };
+const DEFAULT_GAP = { size: 8, debounceMs: 280 };
+
+test('normalizeSettings keeps a valid theme, icon style, and custom CSS', () => {
+  assert.deepEqual(
+    normalizeSettings({ theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */' }),
+    { theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP },
+  );
+});
+
+test('normalizeSettings accepts the newer theme ids', () => {
+  for (const id of ['tokyonight', 'dracula', 'nord', 'gruvbox', 'catppuccin-latte', 'system']) {
+    assert.equal(normalizeSettings({ theme: id }).theme, id);
+  }
+});
+
+test('normalizeSettings falls back on an unknown theme or icon style', () => {
+  assert.deepEqual(
+    normalizeSettings({ theme: 'nope', iconStyle: 'nope' }),
+    DEFAULT_SETTINGS,
+  );
+});
+
+test('normalizeSettings drops unknown fields such as a legacy groups list', () => {
+  const stored = { theme: 'paper', iconStyle: 'hover', groups: [['a.com', 'b.com']], extra: 42 };
+  assert.deepEqual(
+    normalizeSettings(stored),
+    { theme: 'paper', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP },
+  );
+});
+
+test('normalizeSettings clamps gap size and debounce to their bounds', () => {
+  assert.deepEqual(normalizeSettings({ gap: { size: 0, debounceMs: -50 } }).gap, { size: 4, debounceMs: 0 });
+  assert.deepEqual(normalizeSettings({ gap: { size: 999, debounceMs: 99999 } }).gap, { size: 24, debounceMs: 1000 });
+  assert.deepEqual(normalizeSettings({ gap: { size: 'nope', debounceMs: 'nope' } }).gap, DEFAULT_GAP);
+  assert.deepEqual(normalizeSettings({ gap: { size: 12.6, debounceMs: 199.4 } }).gap, { size: 13, debounceMs: 199 });
+});
+
+test('normalizeSettings accepts a valid clicks config and falls back on garbage', () => {
+  assert.deepEqual(
+    normalizeSettings({ clicks: { single: 'edit', double: 'copy', triple: 'none' } }).clicks,
+    { single: 'edit', double: 'copy', triple: 'none' },
+  );
+  assert.deepEqual(
+    normalizeSettings({ clicks: { single: 'bogus', double: 'edit', triple: 42 } }).clicks,
+    { single: 'copy', double: 'edit', triple: 'edit-full-url' },
+  );
+});
+
+test('normalizeSettings with no input returns the defaults', () => {
+  assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings({}), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings(undefined), DEFAULT_SETTINGS);
+});
+
+test('normalizeSettings drops a non-string customCss and defaults to empty', () => {
+  for (const bad of [42, true, null, {}, ['x']]) {
+    assert.equal(normalizeSettings({ customCss: bad }).customCss, '');
+  }
+});
+
+test('normalizeSettings truncates an oversized customCss at the cap', () => {
+  const oversized = 'a'.repeat(CUSTOM_CSS_MAX + 1000);
+  const clean = normalizeSettings({ customCss: oversized });
+  assert.equal(clean.customCss.length, CUSTOM_CSS_MAX);
+});
+
+test('the defaults have menu as the tray style and are frozen', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, {
+    theme: 'graphite', iconStyle: 'menu', customCss: '',
+    clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP,
+  });
+  assert.ok(Object.isFrozen(DEFAULT_SETTINGS));
+  assert.ok(Object.isFrozen(DEFAULT_SETTINGS.clicks));
+  assert.ok(Object.isFrozen(DEFAULT_SETTINGS.gap));
+});
+
+// --- Storage ---
+
+// The fakes are loosely typed: they implement only what each test needs and
+// are handed to the storage functions through a cast.
+type Store = Record<string, unknown>;
+type Callback = (result?: unknown) => void;
+interface FakeChrome {
+  runtime: { lastError?: { message: string } };
+  storage: { sync?: unknown; local?: unknown };
+}
+
+/** A chrome.storage area that behaves like the real one, or fails on demand. */
+function fakeArea(store: Store, { fail = false } = {}) {
+  return {
+    get(key: string, cb: Callback) {
+      if (fail) { chromeStub.runtime.lastError = { message: 'sync is unavailable' }; cb(undefined); chromeStub.runtime.lastError = undefined; return; }
+      cb({ [key]: store[key] });
+    },
+    set(items: Store, cb: Callback) {
+      if (fail) { chromeStub.runtime.lastError = { message: 'sync is unavailable' }; cb(); chromeStub.runtime.lastError = undefined; return; }
+      Object.assign(store, items);
+      cb();
+    },
+  };
+}
+
+let chromeStub: FakeChrome;
+function fakeChrome({ sync = true, syncFails = false, local = true } = {}) {
+  const stores: { sync: Store; local: Store } = { sync: {}, local: {} };
+  chromeStub = { runtime: {}, storage: {} };
+  if (sync) chromeStub.storage.sync = fakeArea(stores.sync, { fail: syncFails });
+  if (local) chromeStub.storage.local = fakeArea(stores.local);
+  return { chrome: chromeStub as StorageChrome, stores };
+}
+
+const PICKED: Settings = {
+  theme: 'tokyonight', iconStyle: 'hover', customCss: ':root { --mauve: hotpink; }',
+  clicks: { single: 'copy', double: 'edit', triple: 'edit-full-url' },
+  gap: DEFAULT_GAP,
+};
+
+test('settings round trip through sync', async () => {
+  const { chrome, stores } = fakeChrome();
+  assert.equal(await saveSettings(chrome, PICKED), 'sync');
+  assert.deepEqual(stores.sync[STORAGE_KEY], PICKED);
+  assert.deepEqual(stores.local, {});
+  assert.deepEqual(await loadSettings(chrome), PICKED);
+});
+
+test('local is used when sync is missing', async () => {
+  const { chrome, stores } = fakeChrome({ sync: false });
+  assert.equal(await saveSettings(chrome, PICKED), 'local');
+  assert.deepEqual(stores.local[STORAGE_KEY], PICKED);
+  assert.deepEqual(await loadSettings(chrome), PICKED);
+});
+
+test('local is used when sync errors', async () => {
+  const { chrome, stores } = fakeChrome({ syncFails: true });
+  assert.equal(await saveSettings(chrome, PICKED), 'local');
+  assert.deepEqual(stores.sync, {});
+  assert.deepEqual(await loadSettings(chrome), PICKED);
+});
+
+test('settings saved to local after sync refuses the write are the ones loaded', async () => {
+  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP } }, local: {} };
+  const chrome: FakeChrome = { runtime: {}, storage: {} };
+  const area = (store: Store) => ({
+    get(key: string, cb: Callback) { cb(key in store ? { [key]: store[key] } : {}); },
+    set(items: Store, cb: Callback) { Object.assign(store, items); cb(); },
+    remove(key: string, cb: Callback) { delete store[key]; cb(); },
+  });
+  chrome.storage.sync = {
+    ...area(stores.sync),
+    set(_items: Store, cb: Callback) { chrome.runtime.lastError = { message: 'QUOTA_BYTES_PER_ITEM quota exceeded' }; cb(); chrome.runtime.lastError = undefined; },
+  };
+  chrome.storage.local = area(stores.local);
+  assert.equal(await saveSettings(chrome as StorageChrome, PICKED), 'local');
+  assert.deepEqual(stores.sync, {});
+  assert.deepEqual(await loadSettings(chrome as StorageChrome), PICKED);
+});
+
+test('local is read when sync answers with nothing', async () => {
+  const { chrome, stores } = fakeChrome();
+  stores.local[STORAGE_KEY] = PICKED;
+  assert.deepEqual(await loadSettings(chrome), PICKED);
+});
+
+test('loading with nothing stored, or no storage at all, gives the defaults', async () => {
+  assert.deepEqual(await loadSettings(fakeChrome().chrome), DEFAULT_SETTINGS);
+  assert.deepEqual(await loadSettings({ runtime: {} }), DEFAULT_SETTINGS);
+  assert.deepEqual(await loadSettings(undefined), DEFAULT_SETTINGS);
+});
+
+test('saving cleans what it is given; legacy keys are dropped', async () => {
+  const { chrome, stores } = fakeChrome();
+  await saveSettings(chrome, { theme: 'midnight', iconStyle: 'menu', customCss: '', groups: [['a', 'b']], extra: true } as unknown as Settings);
+  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu', customCss: '', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP });
+});
+
+test('saving with no storage rejects', async () => {
+  await assert.rejects(saveSettings({ runtime: {} }, PICKED));
+});

@@ -1,0 +1,59 @@
+// Everything the popup knows, in one object passed to each module instead of
+// module-level globals.
+
+import type { UrlModel } from '../../src/core/url-model';
+import type { Tokenized } from '../../src/core/url-tokens';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/core/settings';
+import type { Toast } from './toast';
+import type { Tray } from './tray';
+
+/** An entry the Add flow appended as a placeholder; dropped again on cancel. */
+export interface Fresh {
+  kind: 'seg' | 'key';
+  index: number;
+  placeholder: string;
+}
+
+/** The edit in progress: `finish(true)` commits, `finish(false)` cancels. */
+export interface Editing {
+  finish: (go: boolean) => void;
+  fresh?: Fresh;
+}
+
+export interface PopupState {
+  model: UrlModel | null;
+  settings: Settings;
+  tok: Tokenized;
+  /** The part that is selected, by token id. */
+  activeId: string | null;
+  editing: Editing | null;
+  /** The tab's scheme cannot be navigated by an extension: copy only. */
+  restricted: boolean;
+}
+
+export function createState(): PopupState {
+  return {
+    model: null,
+    settings: DEFAULT_SETTINGS,
+    tok: { text: '', tokens: [] },
+    activeId: null,
+    editing: null,
+    restricted: false,
+  };
+}
+
+/** The popup's state and the services every module may call. */
+export interface App {
+  state: PopupState;
+  toast: Toast;
+  tray: Tray;
+  /** Re-tokenizes the model and redraws the bar and the rows. */
+  render: (focusKey?: string) => void;
+  /** Navigates the tab to `url`. */
+  navigate: (url: string) => void;
+}
+
+export function requireModel(state: PopupState): UrlModel {
+  if (!state.model) throw new Error('No URL is loaded');
+  return state.model;
+}

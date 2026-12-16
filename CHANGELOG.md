@@ -16,9 +16,12 @@ All notable changes to this project are recorded here. The format follows
 
 - End-to-end tests (Playwright, Chromium) that load the real extension and
   cover every popup and options feature. CI runs them in the `e2e` job.
-- `npm run package` builds the store zip from an allowlist of runtime files.
-- Continuous integration: tests, packaging and `web-ext lint` on every pull
-  request.
+- Build with WXT, strict TypeScript and pnpm; `pnpm zip` and
+  `pnpm zip:firefox` build the store zips (Firefox also gets a sources zip).
+- A 32 px icon. The 128 px icon now has 96 px of artwork inside 16 px of
+  transparent padding, as the stores expect.
+- Continuous integration: typecheck, lint, unit tests, both builds with
+  `web-ext lint`, and end-to-end tests on every pull request.
 - Contributor documentation, code of conduct, security policy, privacy policy
   and third-party notices.
 

@@ -2,33 +2,34 @@
 
 Thanks for your interest. Bug reports, feature ideas and pull requests are
 welcome. By taking part you agree to follow the
-[Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as
-described in [SECURITY.md](SECURITY.md).
+[Code of Conduct](.github/CODE_OF_CONDUCT.md). Report security issues privately as
+described in [SECURITY.md](.github/SECURITY.md).
 
 ## Setup
 
-You need Node.js 20 or newer, `zip`, and Chrome, Edge or Firefox. The
-project has no npm dependencies, so there is nothing to install.
+You need Node.js (the version in `.nvmrc`), pnpm (the version in
+`package.json`'s `packageManager`; `corepack enable` provides it) and Chrome,
+Edge or Firefox.
 
 1. Fork and clone the repository.
-2. Load the repository folder as an unpacked extension (see
-   [Install from source](README.md#install-from-source)).
-3. After changing a file, reload the extension and open the popup again.
-
-To try the popup without installing it, run `python3 -m http.server 8000` in
-the repository root and open <http://localhost:8000/docs/demo/>.
+2. `pnpm install`.
+3. `pnpm dev` starts Chrome with the extension loaded and reloads it on every
+   change (`pnpm dev:firefox` for Firefox). Or build once and load the output
+   as described in [Install from source](README.md#install-from-source).
 
 ## Checks
 
 ```sh
-npm test                          # unit tests (node --test)
-npm run test:e2e                  # end-to-end tests in Chromium (Playwright)
-npm run package                   # builds dist/scalpel-<version>.zip
-npx web-ext lint --source-dir .   # Firefox add-on linter
+pnpm typecheck   # tsc --noEmit, strict
+pnpm lint        # Biome
+pnpm test        # unit tests (Vitest)
+pnpm test:e2e    # end-to-end tests (Playwright, Chromium)
+pnpm zip && pnpm zip:firefox
+pnpm dlx web-ext@10 lint --source-dir .output/firefox-mv3
 ```
 
-Run `npm ci` and `npx playwright install chromium` once before the end-to-end
-tests. CI runs all four on every pull request. Lint errors fail the build.
+Run `pnpm exec playwright install chromium` once before the end-to-end tests.
+CI runs all of these on every pull request, each as its own required job.
 
 The end-to-end tests describe what the extension does from the outside. A
 change in behaviour needs a change in `tests/e2e/`; a refactor must leave them
@@ -36,19 +37,23 @@ green. Select elements by role, label or `data-testid` only.
 
 ## Code conventions
 
-- **No build step and no runtime dependencies.** The popup loads plain ES
-  modules. Do not add a bundler, framework or npm runtime dependency without
-  discussing it in an issue first. Third-party code goes in `vendor/`,
-  unmodified, with its version, source and licence recorded in
-  `vendor/README.md` and `THIRD_PARTY_NOTICES.md`.
-- **`url-model.js` is the only place URLs are parsed and rebuilt.**
-  `popup.js` must not re-implement either.
+- **No runtime dependencies and no UI framework.** WXT builds plain
+  TypeScript and DOM code. Do not add a runtime dependency without discussing
+  it in an issue first. Third-party code goes in `vendor/<name>/`, unmodified,
+  with its version, source and licence recorded in its README and in
+  `THIRD_PARTY_NOTICES.md`.
+- **`src/core/` is pure.** No `document`, `window`, `chrome` or other browser
+  globals; Biome enforces this. Browser APIs go through `src/browser/`, DOM
+  code lives in `entrypoints/` and `src/ui/`. See
+  [docs/architecture.md](docs/architecture.md).
+- **`src/core/url-model.ts` is the only place URLs are parsed and rebuilt.**
+  The popup must not re-implement either.
 - **Untouched bytes survive a round trip.** The model stores the raw text of
   every path segment and query key and value, and re-encodes only the part an
   edit changes: `%20` stays `%20`, `a,b` stays `a,b`, a bare `debug` stays
   bare, a trailing slash is kept. Decoding never throws; a malformed escape
-  such as `%zz` falls back to the raw text. Every change to `url-model.js`
-  needs a case in `url-model.test.js`.
+  such as `%zz` falls back to the raw text. Every change to the URL model
+  needs a case in `tests/unit/url-model.test.ts`.
 - **Edit functions return a result instead of throwing:** `{ ok: true }` or
   `{ ok: false, error }`, so the popup can restore the input and show the
   message.
@@ -58,27 +63,26 @@ green. Select elements by role, label or `data-testid` only.
 - **Hash routes** (`#/…` and `#!/…`) are parsed into their own segments and
   entries, with their own edit functions (`setHashSegment`, `setHashKey`,
   `setHashValue` and the delete counterparts).
-- **`url-tokens.js` and `value-inspect.js` only read.** Tokens lay character
-  ranges over `buildUrl(model)`; `value-inspect.js` decodes a value for
+- **`url-tokens.ts` and `value-inspect.ts` only read.** Tokens lay character
+  ranges over `buildUrl(model)`; `value-inspect.ts` decodes a value for
   display and Copy decoded. An edit re-encodes only the percent layer.
 - **No staging.** Each edit calls `chrome.tabs.update` and the popup re-reads
   the tab's URL afterwards.
 - **Permissions stay minimal.** `activeTab` already allows reading the URL
   and calling `tabs.update` on the active tab. Do not add `tabs` or host
-  permissions; they add install warnings and are not needed.
+  permissions; they add install warnings and are not needed. (Only the
+  end-to-end build, `VITE_E2E=1`, adds `tabs`.)
 - **Settings** live in `chrome.storage.sync`, with a fallback to
   `chrome.storage.local` when sync is missing or fails (Firefox reports an
   unavailable sync as an error). `normalizeSettings` drops unknown fields.
   The storage object is passed in, so tests can use a fake.
-- **Themes** are entries in the `THEMES` array in `themes.js`. Adding one
+- **Themes** are entries in the `THEMES` array in `src/ui/themes.ts`. Adding one
   needs no HTML or CSS file.
-- **Icons** (`icon*.png`) are generated by `tools/make-icons.sh`. Edit the
-  script, not the PNGs.
-- **Packaging** uses the allowlist in `tools/package.sh`. A new runtime file
-  must be added there, or `npm run package` fails.
+- **Icons** (`public/icon/*.png`) are generated by `tools/make-icons.sh`.
+  Edit the script, not the PNGs.
 - **Popup size.** Chromium caps a popup at 800 × 600 px and the shell is
   800 px wide. Under 800 px (Firefox for Android, the demo on a phone) the
-  media queries at the end of `styles.css` take over.
+  media queries at the end of `src/ui/styles.css` take over.
 - **Comments** explain why, not what, and only where the code does not say
   it already. Use 2-space indentation (see `.editorconfig`).
 
@@ -94,7 +98,7 @@ Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` and
 1. Open an issue first for anything larger than a small fix, so the approach
    can be agreed before you write code.
 2. Create a branch from `main`.
-3. Add or update tests, and run `npm test`.
+3. Add or update tests, and run the checks above.
 4. For visible changes, check the popup by hand in at least one browser and
    add a screenshot to the pull request.
 5. Add an entry under Unreleased in [CHANGELOG.md](CHANGELOG.md) for
@@ -104,6 +108,7 @@ Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` and
 
 ## Releases
 
-The maintainer bumps the version in both `manifest.json` and `package.json`
-(they must match), moves the Unreleased entries in `CHANGELOG.md` under the
-new version, and uploads the zip from `npm run package` to the stores.
+The version lives in `package.json` only; WXT copies it into the manifest.
+The maintainer bumps it, moves the Unreleased entries in `CHANGELOG.md` under
+the new version, and uploads the zips from `pnpm zip` and `pnpm zip:firefox`
+to the stores.

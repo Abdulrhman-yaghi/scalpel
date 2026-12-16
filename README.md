@@ -8,7 +8,8 @@ Store badges go here once the listings are live, for example:
 
 A browser extension for Chrome, Edge and Firefox that shows the current tab's
 URL split into its parts, so you can copy, edit, insert or delete one part
-without retyping the rest. It has no build step and no runtime dependencies.
+without retyping the rest. It has no runtime dependencies beyond a vendored
+date picker.
 
 ## Features
 
@@ -59,92 +60,68 @@ Settings are on the options page: right-click the toolbar icon and choose
 ## Install from source
 
 The extension is not yet in the Chrome Web Store or on addons.mozilla.org.
-Load it from a clone of this repository.
+Build it from a clone of this repository (Node.js 22 or newer and pnpm, see
+[Development](#development)):
+
+```sh
+pnpm install
+pnpm build           # Chrome and Edge: .output/chrome-mv3
+pnpm build:firefox   # Firefox: .output/firefox-mv3
+```
 
 ### Chrome and Edge
 
-1. Clone the repository.
-2. Open `chrome://extensions/` (or `edge://extensions/`).
-3. Turn on **Developer mode**.
-4. Click **Load unpacked** and select the repository folder.
-5. Pin **Scalpel** to the toolbar.
-
-After changing a file, click the reload button on the extension's card.
+1. Open `chrome://extensions/` (or `edge://extensions/`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and select `.output/chrome-mv3`.
+4. Pin **Scalpel** to the toolbar.
 
 ### Firefox
 
-Firefox only keeps signed add-ons installed, so a source checkout is loaded
-as a temporary add-on and removed when Firefox closes.
+Firefox only keeps signed add-ons installed, so a local build is loaded as a
+temporary add-on and removed when Firefox closes.
 
 1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…** and select `manifest.json` in the
-   repository folder.
-
-`npx web-ext run --source-dir .` starts Firefox with a temporary profile and
-the add-on loaded.
+2. Click **Load Temporary Add-on…** and select
+   `.output/firefox-mv3/manifest.json`.
 
 ## Development
 
-Requirements: Node.js 20 or newer (for the tests and the packaging check),
-and `zip`. There is nothing to install: the project has no npm dependencies.
+Requirements: Node.js (the version in `.nvmrc`) and pnpm (the version in
+`package.json`'s `packageManager`; `corepack enable` provides it).
 
 ```sh
-npm test          # runs node --test over the *.test.js files
-npm run package   # builds dist/scalpel-<version>.zip
-npx web-ext lint --source-dir .   # Firefox add-on linter
+pnpm install
+pnpm dev             # Chrome with the extension loaded, reloading on change
+pnpm dev:firefox     # the same in Firefox
+pnpm typecheck       # tsc --noEmit
+pnpm lint            # Biome
+pnpm test            # unit tests (Vitest)
+pnpm test:e2e        # end-to-end tests (Playwright, Chromium)
+pnpm zip             # .output/scalpel-<version>-chrome.zip
+pnpm zip:firefox     # the Firefox zip and the sources zip for AMO
 ```
 
-`npm run package` copies only the files listed in `tools/package.sh` and fails
-if the versions in `manifest.json` and `package.json` differ.
-
-To try the popup without installing it, serve the repository root over HTTP
-and open the demo, which loads the real popup with a stubbed `chrome` API:
-
-```sh
-python3 -m http.server 8000
-# then open http://localhost:8000/docs/demo/
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Run `pnpm exec playwright install chromium` once before the end-to-end tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
+[docs/architecture.md](docs/architecture.md) for how the code is organised.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
-| `manifest.json` | MV3 manifest: popup, options page, permissions, keyboard command, Firefox add-on id |
-| `popup.html`, `popup.js` | The popup: URL line, rows, hover tray, editing, date picker |
-| `options.html`, `options.js` | The settings page |
-| `styles.css` | Styles for the popup and the settings page |
-| `url-model.js` | Parses and rebuilds URLs; every per-part edit |
-| `url-tokens.js` | Maps each part of a URL to its character range, for the URL line |
-| `value-inspect.js` | Decoded form of a value (percent, base64, JSON, JWT, nested URL) |
-| `date-detect.js` | Detects ISO date and datetime values |
-| `edit-flow.js` | Decides whether an edit commits, cancels or stays open |
-| `settings.js` | Reads and writes settings in `chrome.storage.sync`, with a local fallback |
-| `themes.js` | Theme palettes and the CSS generated from them |
-| `icons.js` | Inline SVG icons |
-| `vendor/` | Third-party code, unmodified (see `vendor/README.md`) |
-| `icon16.png`, `icon48.png`, `icon128.png` | Extension icons |
-| `tools/make-icons.sh` | Regenerates the icon PNGs (needs ImageMagick 7) |
-| `tools/package.sh` | Builds the store zip |
-| `*.test.js` | Tests, run with `node --test` |
-| `docs/demo/` | The popup in a mock browser, for trying without installing |
-| `docs/` (other) | Design notes and screenshots; not shipped |
-
-## Architecture
-
-The popup is plain ES modules loaded from `popup.html`; there is no bundler.
-
-- `url-model.js` is the only place a URL is parsed or rebuilt. It keeps the
-  raw text of every part and re-encodes only the part an edit changes, so a
-  parse followed by a build returns the same URL. Edit functions return
-  `{ ok: true }` or `{ ok: false, error }` instead of throwing.
-- `url-tokens.js` reads the model and lays character ranges over the built
-  URL, which the popup turns into one button per part.
-- Every edit goes straight to `chrome.tabs.update`. Nothing is staged; the
-  popup re-reads the tab's URL after navigation.
-- `settings.js` and `themes.js` hold the appearance settings. Themes are data
-  in `themes.js`, and the CSS for all of them is generated at load time.
+| `wxt.config.ts` | Build config and manifest: permissions, keyboard command, Firefox add-on id |
+| `entrypoints/popup/` | The popup: URL bar, rows, tray, editing, date picker |
+| `entrypoints/options/` | The settings page |
+| `src/core/` | Pure logic: URL model, tokens, value decoding, dates, edit decisions, settings normalisation |
+| `src/browser/` | Adapters for the browser's tab and storage APIs |
+| `src/ui/` | Themes, icons, look and styles shared by both pages |
+| `public/icon/` | Extension icons (generated by `tools/make-icons.sh`) |
+| `vendor/cally/` | The Cally date picker, unmodified, with its licences |
+| `tests/unit/` | Unit tests (Vitest) |
+| `tests/e2e/` | End-to-end tests (Playwright) |
+| `store/` | Store listing text and screenshots |
+| `docs/` | Architecture notes and screenshots; not shipped |
 
 ## Permissions and privacy
 
