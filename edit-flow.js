@@ -28,12 +28,17 @@ import { formatDateValue } from './date-detect.js';
  *   | {kind: 'noop'}
  *   | {kind: 'commit', text: string}}
  */
-export function decideEditOutcome({ go, initialText, inputText, dateInfo }) {
+export function decideEditOutcome({ go, initialText, inputText, dateInfo, pickerOpen = false }) {
   if (!go) return { kind: 'cancel' };
-  if (dateInfo && inputText === '') {
+  // Only the Cally picker should refuse an empty commit; text-mode edits
+  // may legitimately clear a value (`?from=` is a valid empty param).
+  if (dateInfo && pickerOpen && inputText === '') {
     return { kind: 'keep-open', reason: 'empty-date' };
   }
-  const committed = dateInfo ? formatDateValue(dateInfo, inputText) : inputText;
+  // formatDateValue reattaches the original tz suffix for datetime-local
+  // widget output, which does not include it. Text-mode inputs carry the
+  // user's whole string already, so commit it verbatim.
+  const committed = (dateInfo && pickerOpen) ? formatDateValue(dateInfo, inputText) : inputText;
   if (committed === initialText) return { kind: 'noop' };
   return { kind: 'commit', text: committed };
 }

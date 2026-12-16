@@ -59,25 +59,30 @@ test('date changed commits the new date', () => {
   );
 });
 
-test('datetime commit re-appends the Z suffix', () => {
+// The datetime-local widget output lacks the tz suffix, so pickerOpen: true
+// is the path where formatDateValue reattaches it. In text mode the user
+// types the whole value including the tz, so no reattachment is needed.
+test('datetime commit re-appends the Z suffix when the picker was open', () => {
   assert.deepEqual(
     decideEditOutcome({
       go: true,
       initialText: '2026-01-15T10:00Z',
       inputText: '2026-01-15T11:00',
       dateInfo: { kind: 'datetime', tz: 'Z' },
+      pickerOpen: true,
     }),
     { kind: 'commit', text: '2026-01-15T11:00Z' },
   );
 });
 
-test('datetime commit preserves a numeric offset', () => {
+test('datetime commit preserves a numeric offset when the picker was open', () => {
   assert.deepEqual(
     decideEditOutcome({
       go: true,
       initialText: '2026-01-15T10:00+01:00',
       inputText: '2026-01-15T11:00',
       dateInfo: { kind: 'datetime', tz: '+01:00' },
+      pickerOpen: true,
     }),
     { kind: 'commit', text: '2026-01-15T11:00+01:00' },
   );
@@ -90,8 +95,21 @@ test('datetime with no tz commits unadorned', () => {
       initialText: '2026-01-15T10:00',
       inputText: '2026-01-15T11:00',
       dateInfo: { kind: 'datetime', tz: '' },
+      pickerOpen: true,
     }),
     { kind: 'commit', text: '2026-01-15T11:00' },
+  );
+});
+
+test('text-mode datetime edit commits what the user typed, tz and all', () => {
+  assert.deepEqual(
+    decideEditOutcome({
+      go: true,
+      initialText: '2026-01-15T10:00Z',
+      inputText: '2026-01-15T11:00+02:00',
+      dateInfo: { kind: 'datetime', tz: 'Z' },
+    }),
+    { kind: 'commit', text: '2026-01-15T11:00+02:00' },
   );
 });
 
@@ -102,8 +120,21 @@ test('a cleared date picker keeps the editor open', () => {
       initialText: '2026-01-15',
       inputText: '',
       dateInfo: { kind: 'date' },
+      pickerOpen: true,
     }),
     { kind: 'keep-open', reason: 'empty-date' },
+  );
+});
+
+test('a cleared text-mode date commits the empty value instead of blocking', () => {
+  assert.deepEqual(
+    decideEditOutcome({
+      go: true,
+      initialText: '2026-01-15',
+      inputText: '',
+      dateInfo: { kind: 'date' },
+    }),
+    { kind: 'commit', text: '' },
   );
 });
 

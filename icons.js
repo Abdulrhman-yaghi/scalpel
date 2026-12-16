@@ -16,11 +16,16 @@ export const ICON = {
     `<rect x="9" y="9" width="13" height="13" rx="2"/>` +
     `<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
   ),
-  // Copy-until-here: a bar-and-arrow glyph (⇤, U+21E4) alongside the plain
-  // copy icon. Reads as "copy, back to the start". Font-based so it stays
-  // crisp at any size; pairs with the cut icon's trailing ⇥.
+  // Copy-until-here: a tall bar-and-arrow mark (left variant: bar on the
+  // left, arrow pointing left into it) alongside the plain copy icon.
+  // Reads as "copy, back to the start". SVG rather than the ⇤ glyph so the
+  // mark stretches the full icon height for visual weight.
   copyUntil:
-    `<span class="btn-arrow">⇤</span>` +
+    WRAP(
+      `<path d="M4 4v16"/>` +
+      `<path d="M8 12h12"/>` +
+      `<path d="M13 7l-5 5 5 5"/>`,
+    ) +
     WRAP(
       `<rect x="9" y="9" width="13" height="13" rx="2"/>` +
       `<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
@@ -35,9 +40,10 @@ export const ICON = {
     `<path d="M10 11v6M14 11v6"/>` +
     `<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
   ),
-  // Trim-after-here: the plain trash icon followed by a bar-and-arrow glyph
-  // (⇥, U+21E5). Reads as "delete, onward to the end". Pairs with
-  // copyUntil's leading ⇤.
+  // Trim-after-here: the plain trash icon followed by a tall bar-and-arrow
+  // mark (right variant: arrow pointing right into a bar on the right).
+  // Reads as "delete, onward to the end". Pairs with copyUntil's left
+  // variant; same tall SVG for weight.
   cut:
     WRAP(
       `<path d="M3 6h18"/>` +
@@ -45,9 +51,19 @@ export const ICON = {
       `<path d="M10 11v6M14 11v6"/>` +
       `<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
     ) +
-    `<span class="btn-arrow">⇥</span>`,
+    WRAP(
+      `<path d="M20 4v16"/>` +
+      `<path d="M4 12h12"/>` +
+      `<path d="M11 7l5 5-5 5"/>`,
+    ),
   plus: WRAP(
     `<path d="M12 5v14M5 12h14"/>`,
+  ),
+  // Lucide "calendar". Used on query values that parse as an ISO date, so
+  // the user can reach the picker without opening the text edit first.
+  calendar: WRAP(
+    `<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>` +
+    `<path d="M16 2v4M8 2v4M3 10h18"/>`,
   ),
   // Six-dot grip for the drag handle. Fade-in on row hover; the whole row
   // becomes the drag preview once grabbed.

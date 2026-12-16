@@ -332,6 +332,8 @@ function makeGap(role, index) {
   const gap = el('div', 'prow-gap');
   gap.dataset.role = role;
   gap.dataset.index = String(index);
+  const g = (settings && settings.gap) || DEFAULT_SETTINGS.gap;
+  gap.style.setProperty('--gap-size', `${g.size}px`);
   const pill = el('button', 'prow-gap-pill');
   pill.type = 'button';
   pill.setAttribute('aria-label', 'Insert here');
@@ -341,7 +343,7 @@ function makeGap(role, index) {
   let armTimer = null;
   gap.addEventListener('mouseenter', () => {
     clearTimeout(armTimer);
-    armTimer = setTimeout(() => gap.classList.add('armed'), 280);
+    armTimer = setTimeout(() => gap.classList.add('armed'), g.debounceMs);
   });
   gap.addEventListener('mouseleave', () => {
     clearTimeout(armTimer);
@@ -448,7 +450,8 @@ function makeParamRow(k, v, index, role) {
   if (v) {
     row.append(el('span', 'prow-eq', '='));
     row.append(makeRowPart(v));
-    if (parseDateValue(v.text)) row.append(el('span', 'prow-badge', 'date'));
+    const dv = parseDateValue(v.text);
+    if (dv) row.append(makeDateButton(v, dv.kind));
   } else {
     row.append(el('span', 'prow-flag', 'flag'));
   }
@@ -537,18 +540,45 @@ function rowActions(t) {
     b.addEventListener('click', e => { e.stopPropagation(); run(); });
     wrap.append(b);
   };
-  const what = describe(t);
+  // Tooltips are generic: the row itself shows which part the buttons act on,
+  // so "Copy" beats "Copy /v2". Screen-reader users still get the row's own
+  // aria-label for context.
   if (restricted) {
-    btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
+    btn(ICON.copy, 'Copy', () => copyPart(t, 'raw'));
+    if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(t));
     return wrap;
   }
-  btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
-  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
-  if (isEditable(t)) btn(ICON.edit, `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, 'params'); });
-  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.cut, `Trim URL after ${what}`, () => deleteAfterHere(t), 'danger');
-  if (DELETABLE.has(t.role)) btn(ICON.delete, `Delete ${what}`, () => deletePart(t), 'danger');
+  btn(ICON.copy, 'Copy', () => copyPart(t, 'raw'));
+  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(t));
+  if (isEditable(t)) btn(ICON.edit, 'Edit', () => { activeId = t.id; render(); editPart(t.id, 'params'); });
+  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.cut, 'Trim URL after here', () => deleteAfterHere(t), 'danger');
+  if (DELETABLE.has(t.role)) btn(ICON.delete, 'Delete', () => deletePart(t), 'danger');
   return wrap;
+}
+
+/**
+ * The calendar chip next to a date-valued query parameter. Clicking the
+ * value itself still opens the plain text editor (to type an ISO date
+ * directly); clicking this chip opens the same editor AND the Cally
+ * picker, so the user can pick with the mouse. Was a plain "date" badge
+ * before - now it's the affordance that says "pick instead of type".
+ */
+function makeDateButton(t, kind) {
+  const b = el('button', 'prow-datebtn');
+  b.type = 'button';
+  b.innerHTML = ICON.calendar;
+  const label = kind === 'datetime' ? 'Date & time value' : 'Pick a date';
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  // The picker only opens for a date-only value (Cally has no time picker).
+  // The chip stays visible on datetime values too, as a hint that this is a
+  // date, but a click just opens the regular text editor on the value.
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    activeId = t.id;
+    editPart(t.id, 'params', { openPicker: kind === 'date' });
+  });
+  return b;
 }
 
 function makeRowPart(t) {
@@ -648,7 +678,6 @@ function showTrayFor(t, anchor, opts = {}) {
   tray.addEventListener('mouseenter', cancelTrayHide);
   tray.addEventListener('mouseleave', scheduleTrayHide);
 
-  const what = describe(t);
   const btn = (svg, label, run, extra) => {
     const b = el('button', `pt-btn${extra ? ' ' + extra : ''}`);
     b.type = 'button';
@@ -672,8 +701,8 @@ function showTrayFor(t, anchor, opts = {}) {
   const canTrim = canCopyUntil;  // the roles that have a "prefix" also have a "suffix".
 
   if (restricted) {
-    btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (canCopyUntil) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
+    btn(ICON.copy, 'Copy', () => copyPart(t, 'raw'));
+    if (canCopyUntil) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(t));
   } else if (asMenu) {
     item('Copy', '', () => copyPart(t, 'raw'));
     if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(t, 'decoded'));
@@ -682,11 +711,11 @@ function showTrayFor(t, anchor, opts = {}) {
     if (canTrim) item('Trim URL after here', '', () => deleteAfterHere(t), 'danger');
     if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t), 'danger');
   } else {
-    btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (canCopyUntil) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
-    if (isEditable(t)) btn(ICON.edit, `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, containerId); });
-    if (canTrim) btn(ICON.cut, `Trim URL after ${what}`, () => deleteAfterHere(t), 'danger');
-    if (DELETABLE.has(t.role)) btn(ICON.delete, `Delete ${what}`, () => deletePart(t), 'danger');
+    btn(ICON.copy, 'Copy', () => copyPart(t, 'raw'));
+    if (canCopyUntil) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(t));
+    if (isEditable(t)) btn(ICON.edit, 'Edit', () => { activeId = t.id; render(); editPart(t.id, containerId); });
+    if (canTrim) btn(ICON.cut, 'Trim URL after here', () => deleteAfterHere(t), 'danger');
+    if (DELETABLE.has(t.role)) btn(ICON.delete, 'Delete', () => deletePart(t), 'danger');
   }
 
   const app = $('app');
@@ -767,7 +796,7 @@ function commitEdit(t, text) {
  * being edited, so the row the user clicked becomes the input rather than
  * always the URL bar.
  */
-function editPart(id, containerId = 'url-line') {
+function editPart(id, containerId = 'url-line', opts = {}) {
   if (restricted) { showError(CANNOT_EDIT); return; }
   const t = tokenById(id);
   if (!t || !isEditable(t)) return;
@@ -778,23 +807,34 @@ function editPart(id, containerId = 'url-line') {
     || $('url-line').querySelector(`.pt[data-id="${CSS.escape(id)}"]`);
   if (!host) return;
 
+  // Date detection drives what kind of input to render; the calendar
+  // popover only opens when the user asked for it (by clicking the
+  // calendar chip, `openPicker: true`), not on a plain click of the
+  // value, which now just opens the text editor.
   const dateInfo = (t.role === 'val' || t.role === 'hashval') ? parseDateValue(t.text) : null;
+  const openPicker = !!opts.openPicker;
   const input = el('input', 'type-over');
   // Date-only values get Cally's themeable calendar; the input stays a
   // plain text box the user can type ISO into (Enter commits, as with any
   // text value). Datetime still uses the native datetime-local widget
   // because Cally does not ship a time picker.
+  // Every value edits as text now: ISO dates and datetimes stay readable
+  // and copy-pastable, and the Cally popover (opened via the calendar
+  // chip) is the mouse-friendly path. Native date / datetime-local
+  // widgets would hide the raw string, which is exactly the thing this
+  // tool exists to show.
   if (dateInfo?.kind === 'date') {
     input.type = 'text';
     input.value = t.text;
-    input.size = 10;
+    input.size = Math.max(10, t.text.length + 1);
     input.inputMode = 'numeric';
     input.autocomplete = 'off';
   } else if (dateInfo?.kind === 'datetime') {
-    const timeNoFraction = dateInfo.time.replace(/\.\d+$/, '');
-    input.type = 'datetime-local';
-    input.step = timeNoFraction.length >= 8 ? '1' : '60';
-    input.value = `${dateInfo.date}T${timeNoFraction}`;
+    input.type = 'text';
+    input.value = t.text;
+    input.size = Math.max(19, t.text.length + 1);
+    input.inputMode = 'numeric';
+    input.autocomplete = 'off';
   } else {
     input.type = 'text';
     input.value = t.role === 'hash' ? `#${t.text}` : t.text;
@@ -811,7 +851,7 @@ function editPart(id, containerId = 'url-line') {
   // immediately (that was the user's intent); Escape dismisses the whole
   // edit as before.
   let popover = null;
-  if (dateInfo?.kind === 'date') {
+  if (dateInfo?.kind === 'date' && openPicker) {
     popover = el('div', 'date-popover');
     const iso = (d) => d.toISOString().slice(0, 10);
     const today = new Date();
@@ -901,7 +941,7 @@ function editPart(id, containerId = 'url-line') {
     const unchangedPlaceholder = fresh && input.value === fresh.placeholder;
     const outcome = decideEditOutcome({
       go: go && !unchangedPlaceholder,
-      initialText: t.text, inputText: input.value, dateInfo,
+      initialText: t.text, inputText: input.value, dateInfo, pickerOpen: !!popover,
     });
     if (outcome.kind === 'keep-open') {
       // A cleared picker returned '', which setValue would commit as `key=`.

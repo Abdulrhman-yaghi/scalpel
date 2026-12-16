@@ -247,6 +247,31 @@ body {
   color: color-mix(in oklab, var(--blue) 70%, var(--text));
 }
 
+/* --- Date chip: the calendar button next to a date-looking value --- */
+.prow-datebtn {
+  background: color-mix(in oklab, var(--blue) 15%, var(--surface0));
+  border: 1px solid color-mix(in oklab, var(--blue) 25%, var(--surface1));
+  color: color-mix(in oklab, var(--blue) 75%, var(--text));
+  cursor: pointer;
+  width: 26px;
+  height: 24px;
+  border-radius: 6px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s, color 0.1s, border-color 0.1s, transform 0.08s;
+  flex-shrink: 0;
+}
+.prow-datebtn svg { width: 13px; height: 13px; display: block; }
+.prow-datebtn:hover {
+  background: color-mix(in oklab, var(--blue) 25%, var(--surface1));
+  border-color: color-mix(in oklab, var(--blue) 45%, var(--surface2));
+  color: var(--blue);
+}
+.prow-datebtn:active { transform: scale(0.96); }
+.prow-datebtn:focus-visible { outline: 2px solid var(--mauve); outline-offset: 1px; }
+
 /* Always-visible per-row action buttons, right-aligned. Each button has
    a filled background and a 1 px border so it reads as a tappable chip
    against the row's own mantle background. A thin vertical divider
@@ -285,17 +310,13 @@ body {
   transition: background 0.1s, color 0.1s, border-color 0.1s, transform 0.08s;
 }
 .row-btn svg { width: 15px; height: 15px; display: block; }
-.row-btn .btn-arrow {
-  font-family: var(--mono-font);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0;
-}
-/* The pair buttons (copyUntil, cut) are a little wider to fit arrow + icon. */
-.row-btn:has(.btn-arrow) {
-  width: 38px;
-  gap: 2px;
+/* The pair buttons (copyUntil, cut) hold two SVGs side by side, so they
+   need a bit more room than the single-icon buttons. The second SVG is
+   nudged in a touch to feel like one compound mark rather than two
+   detached icons. */
+.row-btn:has(svg + svg) {
+  width: 40px;
+  gap: 1px;
 }
 .row-btn:hover {
   background: var(--surface1);
@@ -402,6 +423,23 @@ body {
   border-radius: 6px;
 }
 
+/* --- Slider rows on the options page --- */
+.opts-sliders { display: flex; flex-direction: column; gap: 12px; }
+.slider-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 60px;
+  align-items: center;
+  gap: 12px;
+}
+.slider-row span { font-size: 13px; color: var(--text); }
+.slider-row input[type="range"] { accent-color: var(--mauve); }
+.slider-out {
+  font-family: var(--mono-font);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+
 /* --- Add row: the trailing + button on Path and Query sections --- */
 .prow-add {
   background: transparent;
@@ -456,9 +494,12 @@ body {
 .prow.drop-after { box-shadow: 0 2px 0 0 var(--mauve); }
 
 /* --- Hover-plus between rows --- */
+/* Idle height is `--gap-size`, set inline by makeGap() from
+   settings.gap.size so the detection area is user-configurable. Armed
+   height expands to at least 22 px so the pill always has room. */
 .prow-gap {
   position: relative;
-  height: 4px;
+  height: var(--gap-size, 8px);
   transition: height 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
   display: flex;
   align-items: center;
@@ -495,7 +536,7 @@ body {
   transition: opacity 0.22s, transform 0.22s, color 0.14s, border-color 0.14s;
 }
 .prow-gap-pill svg { width: 11px; height: 11px; }
-.prow-gap.armed { height: 22px; }
+.prow-gap.armed { height: max(var(--gap-size, 8px), 22px); }
 .prow-gap.armed .prow-gap-line { width: 80%; background: var(--surface2); }
 .prow-gap.armed .prow-gap-pill {
   opacity: 1;

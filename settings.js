@@ -10,10 +10,11 @@
 
 import { themeIds } from './themes.js';
 
-/** @typedef {{theme: string, iconStyle: IconStyle, customCss: string, clicks: Clicks}} Settings */
+/** @typedef {{theme: string, iconStyle: IconStyle, customCss: string, clicks: Clicks, gap: Gap}} Settings */
 /** @typedef {'off'|'hover'|'menu'} IconStyle */
 /** @typedef {{single: ClickAction, double: ClickAction, triple: ClickAction}} Clicks */
 /** @typedef {'copy'|'edit'|'edit-full-url'|'none'} ClickAction */
+/** @typedef {{size: number, debounceMs: number}} Gap */
 
 /** The ways copy and edit are reached in the bar: off (row buttons only),
  *  hover (icon tray under the part), menu (labelled list). */
@@ -29,7 +30,16 @@ export const DEFAULT_SETTINGS = Object.freeze({
   iconStyle: 'menu',
   customCss: '',
   clicks: Object.freeze({ single: 'copy', double: 'edit', triple: 'edit-full-url' }),
+  gap: Object.freeze({ size: 8, debounceMs: 280 }),
 });
+
+/** Bounds for the hover-plus spacer between rows. `size` is the idle height
+ *  in pixels - the taller it is, the easier to hit on the way past a row.
+ *  `debounceMs` is how long the pointer must dwell before the + reveals. */
+export const GAP_SIZE_MIN = 4;
+export const GAP_SIZE_MAX = 24;
+export const GAP_DEBOUNCE_MIN = 0;
+export const GAP_DEBOUNCE_MAX = 1000;
 
 /** Hard cap on the custom-CSS blob, to keep writes under sync's per-item
  *  limit (8 KB). Enough for a theme tweak and a few rule overrides. */
@@ -61,7 +71,18 @@ export function normalizeSettings(raw) {
     double: pickClick(rawClicks.double, defClicks.double),
     triple: pickClick(rawClicks.triple, defClicks.triple),
   };
-  return { theme, iconStyle, customCss, clicks };
+  const defGap = DEFAULT_SETTINGS.gap;
+  const rawGap = raw && raw.gap || {};
+  const clamp = (v, lo, hi, def) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return def;
+    return Math.min(hi, Math.max(lo, Math.round(n)));
+  };
+  const gap = {
+    size: clamp(rawGap.size, GAP_SIZE_MIN, GAP_SIZE_MAX, defGap.size),
+    debounceMs: clamp(rawGap.debounceMs, GAP_DEBOUNCE_MIN, GAP_DEBOUNCE_MAX, defGap.debounceMs),
+  };
+  return { theme, iconStyle, customCss, clicks, gap };
 }
 
 // --- Storage ---

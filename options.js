@@ -215,6 +215,27 @@ async function main() {
     });
   }
 
+  const gapSizeFmt = n => `${n} px`;
+  const gapDebounceFmt = n => `${n} ms`;
+  const gapSliders = [
+    { key: 'size', fmt: gapSizeFmt },
+    { key: 'debounceMs', fmt: gapDebounceFmt },
+  ];
+  for (const { key, fmt } of gapSliders) {
+    const input = document.querySelector(`input[name="gap.${key}"]`);
+    const out = document.querySelector(`output[name="gap.${key}-out"]`);
+    if (!input || !out) continue;
+    const paint = v => { out.textContent = fmt(Number(v)); };
+    input.value = String(settings.gap[key]);
+    paint(input.value);
+    input.addEventListener('input', () => paint(input.value));
+    input.addEventListener('change', () => {
+      const n = Number(input.value);
+      save({ gap: { ...settings.gap, [key]: n } });
+      settings.gap = { ...settings.gap, [key]: n };
+    });
+  }
+
   const css = $('customCss');
   css.value = settings.customCss;
   css.maxLength = CUSTOM_CSS_MAX;
@@ -251,6 +272,13 @@ async function main() {
       if (sel) sel.value = next.clicks[key];
     }
     settings.clicks = next.clicks;
+    for (const { key, fmt } of gapSliders) {
+      const input = document.querySelector(`input[name="gap.${key}"]`);
+      const out = document.querySelector(`output[name="gap.${key}-out"]`);
+      if (input) input.value = String(next.gap[key]);
+      if (out) out.textContent = fmt(Number(next.gap[key]));
+    }
+    settings.gap = next.gap;
     if (css.value !== next.customCss) css.value = next.customCss;
   });
 }

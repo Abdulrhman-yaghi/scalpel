@@ -20,11 +20,12 @@ import {
 // --- normalizeSettings ---
 
 const DEFAULT_CLICKS = { single: 'copy', double: 'edit', triple: 'edit-full-url' };
+const DEFAULT_GAP = { size: 8, debounceMs: 280 };
 
 test('normalizeSettings keeps a valid theme, icon style, and custom CSS', () => {
   assert.deepEqual(
     normalizeSettings({ theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */' }),
-    { theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */', clicks: DEFAULT_CLICKS },
+    { theme: 'midnight', iconStyle: 'hover', customCss: '/* hi */', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP },
   );
 });
 
@@ -45,8 +46,15 @@ test('normalizeSettings drops unknown fields such as a legacy groups list', () =
   const stored = { theme: 'paper', iconStyle: 'hover', groups: [['a.com', 'b.com']], extra: 42 };
   assert.deepEqual(
     normalizeSettings(stored),
-    { theme: 'paper', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS },
+    { theme: 'paper', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP },
   );
+});
+
+test('normalizeSettings clamps gap size and debounce to their bounds', () => {
+  assert.deepEqual(normalizeSettings({ gap: { size: 0, debounceMs: -50 } }).gap, { size: 4, debounceMs: 0 });
+  assert.deepEqual(normalizeSettings({ gap: { size: 999, debounceMs: 99999 } }).gap, { size: 24, debounceMs: 1000 });
+  assert.deepEqual(normalizeSettings({ gap: { size: 'nope', debounceMs: 'nope' } }).gap, DEFAULT_GAP);
+  assert.deepEqual(normalizeSettings({ gap: { size: 12.6, debounceMs: 199.4 } }).gap, { size: 13, debounceMs: 199 });
 });
 
 test('normalizeSettings accepts a valid clicks config and falls back on garbage', () => {
@@ -81,10 +89,11 @@ test('normalizeSettings truncates an oversized customCss at the cap', () => {
 test('the defaults have menu as the tray style and are frozen', () => {
   assert.deepEqual(DEFAULT_SETTINGS, {
     theme: 'graphite', iconStyle: 'menu', customCss: '',
-    clicks: DEFAULT_CLICKS,
+    clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP,
   });
   assert.ok(Object.isFrozen(DEFAULT_SETTINGS));
   assert.ok(Object.isFrozen(DEFAULT_SETTINGS.clicks));
+  assert.ok(Object.isFrozen(DEFAULT_SETTINGS.gap));
 });
 
 // --- Storage ---
@@ -116,6 +125,7 @@ function fakeChrome({ sync = true, syncFails = false, local = true } = {}) {
 const PICKED = {
   theme: 'tokyonight', iconStyle: 'hover', customCss: ':root { --mauve: hotpink; }',
   clicks: { single: 'copy', double: 'edit', triple: 'edit-full-url' },
+  gap: DEFAULT_GAP,
 };
 
 test('settings round trip through sync', async () => {
@@ -141,7 +151,7 @@ test('local is used when sync errors', async () => {
 });
 
 test('settings saved to local after sync refuses the write are the ones loaded', async () => {
-  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS } }, local: {} };
+  const stores = { sync: { [STORAGE_KEY]: { theme: 'catppuccin', iconStyle: 'hover', customCss: '', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP } }, local: {} };
   const chrome = { runtime: {}, storage: {} };
   const area = store => ({
     get(key, cb) { cb(key in store ? { [key]: store[key] } : {}); },
@@ -173,7 +183,7 @@ test('loading with nothing stored, or no storage at all, gives the defaults', as
 test('saving cleans what it is given; legacy keys are dropped', async () => {
   const { chrome, stores } = fakeChrome();
   await saveSettings(chrome, { theme: 'midnight', iconStyle: 'menu', customCss: '', groups: [['a', 'b']], extra: true });
-  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu', customCss: '', clicks: DEFAULT_CLICKS });
+  assert.deepEqual(stores.sync[STORAGE_KEY], { theme: 'midnight', iconStyle: 'menu', customCss: '', clicks: DEFAULT_CLICKS, gap: DEFAULT_GAP });
 });
 
 test('saving with no storage rejects', async () => {
