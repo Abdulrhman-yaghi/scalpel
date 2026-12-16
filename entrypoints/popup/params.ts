@@ -6,7 +6,7 @@
 import { parseDateValue } from '../../src/core/date-detect';
 import { buildUrl, moveEntry, moveSegment } from '../../src/core/url-model';
 import { ROLE_LABEL, type Role, type Token } from '../../src/core/url-tokens';
-import { ICON } from '../../src/ui/icons';
+import { type IconName, icon } from '../../src/ui/icons';
 import {
   addPathSegment,
   addQueryParam,
@@ -108,7 +108,7 @@ function makeGap(app: App, role: Role, index: number): HTMLDivElement {
   const pill = el('button', 'prow-gap-pill');
   pill.type = 'button';
   pill.setAttribute('aria-label', 'Insert here');
-  pill.innerHTML = `${ICON.plus}<span>Insert here</span>`;
+  pill.append(icon('plus'), el('span', undefined, 'Insert here'));
   gap.append(el('span', 'prow-gap-line'));
   gap.append(pill);
   let armTimer: ReturnType<typeof setTimeout> | undefined;
@@ -136,7 +136,7 @@ function makeAddRow(label: string, testid: string, run: () => void): HTMLDivElem
   row.type = 'button';
   item.append(row);
   const plus = el('span', 'prow-add-plus');
-  plus.innerHTML = ICON.plus;
+  plus.append(icon('plus'));
   row.append(plus);
   row.append(el('span', 'prow-add-label', label));
   row.addEventListener('click', (e) => {
@@ -200,7 +200,7 @@ function clearDropMarks(): void {
  */
 function attachDrag(app: App, row: HTMLDivElement, kind: 'seg' | 'key', index: number): void {
   const handle = el('span', 'prow-handle');
-  handle.innerHTML = ICON.grip;
+  handle.append(icon('grip'));
   handle.setAttribute('aria-label', 'Drag to reorder');
   handle.setAttribute('role', 'button');
   handle.draggable = true;
@@ -258,10 +258,10 @@ function attachDrag(app: App, row: HTMLDivElement, kind: 'seg' | 'key', index: n
 function rowActions(app: App, t: Token): HTMLDivElement {
   const wrap = el('div', 'row-actions');
   wrap.setAttribute('role', 'toolbar');
-  const btn = (svg: string, label: string, run: () => void, extra?: string) => {
+  const btn = (name: IconName, label: string, run: () => void, extra?: string) => {
     const b = el('button', `row-btn${extra ? ` ${extra}` : ''}`);
     b.type = 'button';
-    b.innerHTML = svg;
+    b.append(icon(name));
     b.setAttribute('aria-label', label);
     b.title = label;
     b.addEventListener('click', (e) => {
@@ -272,17 +272,17 @@ function rowActions(app: App, t: Token): HTMLDivElement {
   };
   // Labels are generic ("Copy", not "Copy /v2"): the row shows which part
   // the buttons act on, and the part's own aria-label names it.
-  btn(ICON.copy, 'Copy', () => copyPart(app, t, 'raw'));
-  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(app, t));
+  btn('copy', 'Copy', () => copyPart(app, t, 'raw'));
+  if (COPY_UNTIL_HERE.has(t.role)) btn('copyUntil', 'Copy URL until here', () => copyUntilHere(app, t));
   if (isEditable(t)) {
-    btn(ICON.edit, 'Edit', () => {
+    btn('edit', 'Edit', () => {
       app.state.activeId = t.id;
       app.render();
       editPart(app, t.id, 'params');
     });
   }
-  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.cut, 'Trim URL after here', () => trimAfter(app, t), 'danger');
-  if (DELETABLE.has(t.role)) btn(ICON.delete, 'Delete', () => deletePart(app, t), 'danger');
+  if (COPY_UNTIL_HERE.has(t.role)) btn('cut', 'Trim URL after here', () => trimAfter(app, t), 'danger');
+  if (DELETABLE.has(t.role)) btn('delete', 'Delete', () => deletePart(app, t), 'danger');
   return wrap;
 }
 
@@ -293,7 +293,7 @@ function rowActions(app: App, t: Token): HTMLDivElement {
 function makeDateButton(app: App, t: Token, kind: 'date' | 'datetime'): HTMLButtonElement {
   const b = el('button', 'prow-datebtn');
   b.type = 'button';
-  b.innerHTML = ICON.calendar;
+  b.append(icon('calendar'));
   const label = kind === 'datetime' ? 'Pick a date & time' : 'Pick a date';
   b.setAttribute('aria-label', label);
   b.title = label;

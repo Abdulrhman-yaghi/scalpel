@@ -1,7 +1,7 @@
 // The one-line URL bar and the Copy URL / Edit full URL buttons beside it.
 
 import { isPunct } from '../../src/core/url-tokens';
-import { ICON } from '../../src/ui/icons';
+import { type IconName, icon } from '../../src/ui/icons';
 import { copyWholeUrl, editFullUrl } from './actions';
 import { byId, el } from './dom';
 import { makePart } from './params';
@@ -33,10 +33,10 @@ export function renderBar(app: App): void {
 function renderBarActions(app: App): void {
   const cell = byId('url-actions');
   cell.replaceChildren();
-  const btn = (svg: string, label: string, run: () => void) => {
+  const btn = (name: IconName, label: string, run: () => void) => {
     const b = el('button', 'row-btn');
     b.type = 'button';
-    b.innerHTML = svg;
+    b.append(icon(name));
     b.setAttribute('aria-label', label);
     b.title = label;
     b.addEventListener('click', (e) => {
@@ -45,8 +45,8 @@ function renderBarActions(app: App): void {
     });
     cell.append(b);
   };
-  btn(ICON.copy, 'Copy URL', () => copyWholeUrl(app));
-  if (!app.state.restricted) btn(ICON.edit, 'Edit full URL', () => editFullUrl(app));
+  btn('copy', 'Copy URL', () => copyWholeUrl(app));
+  if (!app.state.restricted) btn('edit', 'Edit full URL', () => editFullUrl(app));
 }
 
 /** Just a message in the bar, when there is no URL to show. */

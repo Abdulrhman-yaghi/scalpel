@@ -3,7 +3,7 @@
 // menu style shows a labelled list.
 
 import type { Token } from '../../src/core/url-tokens';
-import { ICON } from '../../src/ui/icons';
+import { type IconName, icon } from '../../src/ui/icons';
 import { copyPart, copyUntilHere, deletePart, editPart, trimAfter, type ContainerId } from './actions';
 import { byId, el } from './dom';
 import { COPY_UNTIL_HERE, DELETABLE, isEditable, plainOf } from './parts';
@@ -90,10 +90,10 @@ export function createTray(getApp: () => App): Tray {
     tray.addEventListener('mouseenter', cancelHide);
     tray.addEventListener('mouseleave', scheduleHide);
 
-    const btn = (svg: string, label: string, run: () => void, extra?: string) => {
+    const btn = (name: IconName, label: string, run: () => void, extra?: string) => {
       const b = el('button', `pt-btn${extra ? ` ${extra}` : ''}`);
       b.type = 'button';
-      b.innerHTML = svg;
+      b.append(icon(name));
       b.setAttribute('aria-label', label);
       b.title = label;
       b.addEventListener('click', (e) => {
@@ -125,8 +125,8 @@ export function createTray(getApp: () => App): Tray {
     // The roles that have a prefix to copy also have a suffix to trim.
     const canCopyUntil = COPY_UNTIL_HERE.has(t.role);
     if (state.restricted) {
-      btn(ICON.copy, 'Copy', () => copyPart(app, t, 'raw'));
-      if (canCopyUntil) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(app, t));
+      btn('copy', 'Copy', () => copyPart(app, t, 'raw'));
+      if (canCopyUntil) btn('copyUntil', 'Copy URL until here', () => copyUntilHere(app, t));
     } else if (asMenu) {
       item('Copy', '', () => copyPart(app, t, 'raw'));
       if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(app, t, 'decoded'));
@@ -135,11 +135,11 @@ export function createTray(getApp: () => App): Tray {
       if (canCopyUntil) item('Trim URL after here', '', () => trimAfter(app, t), 'danger');
       if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(app, t), 'danger');
     } else {
-      btn(ICON.copy, 'Copy', () => copyPart(app, t, 'raw'));
-      if (canCopyUntil) btn(ICON.copyUntil, 'Copy URL until here', () => copyUntilHere(app, t));
-      btn(ICON.edit, 'Edit', edit);
-      if (canCopyUntil) btn(ICON.cut, 'Trim URL after here', () => trimAfter(app, t), 'danger');
-      if (DELETABLE.has(t.role)) btn(ICON.delete, 'Delete', () => deletePart(app, t), 'danger');
+      btn('copy', 'Copy', () => copyPart(app, t, 'raw'));
+      if (canCopyUntil) btn('copyUntil', 'Copy URL until here', () => copyUntilHere(app, t));
+      btn('edit', 'Edit', edit);
+      if (canCopyUntil) btn('cut', 'Trim URL after here', () => trimAfter(app, t), 'danger');
+      if (DELETABLE.has(t.role)) btn('delete', 'Delete', () => deletePart(app, t), 'danger');
     }
 
     byId('app').append(tray);
