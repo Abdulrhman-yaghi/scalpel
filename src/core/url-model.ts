@@ -30,7 +30,9 @@ export function encodeSegment(text: string): string {
 }
 
 export function encodeQueryPart(text: string): string {
-  return encodeWith(QUERY_KEEP, text);
+  // The URL parser escapes `'` in an http(s) query; left bare, the tab would
+  // end up at a different URL than the one built.
+  return encodeWith(QUERY_KEEP, text).replace(/'/g, '%27');
 }
 
 // --- Decoding ---
@@ -87,6 +89,12 @@ export interface UrlModel {
   prefix: string;
   segments: Segment[];
   trailingSlash: boolean;
+  /**
+   * The path does not start with `/`: `about:config`, `mailto:a@b.c`,
+   * `data:text/html,hi`. It is then one segment, and buildUrl adds no
+   * leading `/`.
+   */
+  opaquePath: boolean;
   entries: Entry[];
   /** Whether the URL carried a `?` at all. */
   hasQuery: boolean;
@@ -110,19 +118,25 @@ export function parseUrl(url: string): UrlModel | null {
     return null;
   }
 
-  const tail = u.pathname + u.search + u.hash;
+  // The getters return '' for an empty `?` or `#`, but the URL still has it,
+  // and an untouched round trip must keep it.
+  const hash = u.hash || (u.href.endsWith('#') ? '#' : '');
+  const beforeHash = u.href.slice(0, u.href.length - hash.length);
+  const search = u.search || (beforeHash.endsWith('?') ? '?' : '');
+  const tail = u.pathname + search + hash;
   const prefix = u.href.endsWith(tail)
     ? u.href.slice(0, u.href.length - tail.length)
     : u.origin;
 
-  const hashRoute = parseHashRoute(u.hash);
+  const hashRoute = parseHashRoute(hash);
   return {
     href: u.href,
     prefix,
     ...parsePath(u.pathname),
-    entries: parseQuery(u.search),
-    hasQuery: u.search !== '',
-    hash: hashRoute ? '' : u.hash,
+    opaquePath: !u.pathname.startsWith('/'),
+    entries: parseQuery(search),
+    hasQuery: search !== '',
+    hash: hashRoute ? '' : hash,
     hashRoute,
   };
 }
@@ -154,6 +168,10 @@ function parseHashRoute(hash: string): HashRoute | null {
 function parsePath(pathname: string): Pick<UrlModel, 'segments' | 'trailingSlash'> {
   // An empty path segment is real (`/a//b`) and is preserved, so this keeps
   // every `/` the URL had. Only a trailing one is lifted out into a flag.
+  if (pathname === '') return { segments: [], trailingSlash: false };
+  // An opaque path (`about:config`, `data:text/html,hi`) is not hierarchical:
+  // it is one segment, `/` and all.
+  if (!pathname.startsWith('/')) return { segments: [{ raw: pathname, text: safeDecode(pathname) }], trailingSlash: false };
   const parts = pathname.startsWith('/') ? pathname.slice(1).split('/') : pathname.split('/');
   let trailingSlash = false;
   if (parts.length > 0 && parts[parts.length - 1] === '') {
@@ -209,6 +227,7 @@ export function originParts(model: UrlModel): OriginPart[] {
   } catch {
     return whole;
   }
+  if (model.prefix === u.protocol) return [{ role: 'scheme', raw: u.protocol }];
   const userinfo = u.username + (u.password ? ':' + u.password : '');
   const parts = ([
     { role: 'scheme', raw: u.protocol + '//' },
@@ -302,14 +321,16 @@ export function buildUrl(model: UrlModel): string {
   return model.prefix + buildPath(model) + buildQuery(model) + buildHash(model);
 }
 
-function buildPath({ segments, trailingSlash }: Pick<UrlModel, 'segments' | 'trailingSlash'>): string {
-  if (segments.length === 0) return '/';
-  return '/' + segments.map(s => s.raw).join('/') + (trailingSlash ? '/' : '');
+function buildPath({ segments, trailingSlash, opaquePath }: Pick<UrlModel, 'segments' | 'trailingSlash' | 'opaquePath'>): string {
+  const lead = opaquePath ? '' : '/';
+  if (segments.length === 0) return lead;
+  return lead + segments.map(s => s.raw).join('/') + (trailingSlash ? '/' : '');
 }
 
-function buildQuery({ entries }: Pick<UrlModel, 'entries'>): string {
-  // Emptying the query drops the `?` too, which is what Clear All should do.
-  if (entries.length === 0) return '';
+function buildQuery({ entries, hasQuery }: Pick<UrlModel, 'entries' | 'hasQuery'>): string {
+  // A URL that arrived with a bare `?` keeps it; an edit that empties the
+  // query (Clear All, deleting the last entry) clears hasQuery and drops it.
+  if (entries.length === 0) return hasQuery ? '?' : '';
   return '?' + entries
     .map(e => (e.rawValue === null ? e.rawKey : e.rawKey + '=' + e.rawValue))
     .join('&');
@@ -321,12 +342,7 @@ function buildHash(model: UrlModel): string {
   const path = hr.segments.length === 0
     ? ''
     : hr.segments.map(s => s.raw).join('/') + (hr.trailingSlash ? '/' : '');
-  const q = hr.entries.length === 0
-    ? ''
-    : '?' + hr.entries
-      .map(e => (e.rawValue === null ? e.rawKey : e.rawKey + '=' + e.rawValue))
-      .join('&');
-  return hr.prefix + path + q;
+  return hr.prefix + path + buildQuery(hr);
 }
 
 // --- Edits ---
@@ -347,13 +363,23 @@ function inRange(list: readonly unknown[], index: number): boolean {
 
 export const BLANK_SEGMENT = 'Segment cannot be empty.';
 export const BLANK_KEY = 'Key cannot be empty.';
+export const DOT_SEGMENT = "A path segment can't be . or .., which the browser would resolve away.";
+
+/** A path segment from typed text, or the reason it is refused. */
+function pathSegment(model: UrlModel, text: string): Segment | string {
+  const trimmed = text.trim();
+  if (trimmed === '') return BLANK_SEGMENT;
+  // The URL parser resolves `.` and `..` (escaped or not) in a hierarchical path.
+  if (!model.opaquePath && /^(\.|%2e){1,2}$/i.test(trimmed)) return DOT_SEGMENT;
+  return { raw: encodeSegment(trimmed), text: trimmed };
+}
 
 /** Replace one path segment. A blank segment is rejected (F6). */
 export function setSegment(model: UrlModel, index: number, text: string): EditResult {
   if (!inRange(model.segments, index)) return reject(OUT_OF_RANGE);
-  const trimmed = text.trim();
-  if (trimmed === '') return reject(BLANK_SEGMENT);
-  model.segments[index] = { raw: encodeSegment(trimmed), text: trimmed };
+  const segment = pathSegment(model, text);
+  if (typeof segment === 'string') return reject(segment);
+  model.segments[index] = segment;
   return OK;
 }
 
@@ -365,18 +391,18 @@ export function deleteSegment(model: UrlModel, index: number): EditResult {
 
 /** Append a new path segment. A blank segment is rejected, as Add already did. */
 export function addSegment(model: UrlModel, text: string): EditResult {
-  const trimmed = text.trim();
-  if (trimmed === '') return reject(BLANK_SEGMENT);
-  model.segments.push({ raw: encodeSegment(trimmed), text: trimmed });
+  const segment = pathSegment(model, text);
+  if (typeof segment === 'string') return reject(segment);
+  model.segments.push(segment);
   return OK;
 }
 
 /** Insert a new path segment at `index`, pushing the rest right. Blank is rejected. */
 export function insertSegment(model: UrlModel, index: number, text: string): EditResult {
-  const trimmed = text.trim();
-  if (trimmed === '') return reject(BLANK_SEGMENT);
+  const segment = pathSegment(model, text);
+  if (typeof segment === 'string') return reject(segment);
   const i = Math.max(0, Math.min(index, model.segments.length));
-  model.segments.splice(i, 0, { raw: encodeSegment(trimmed), text: trimmed });
+  model.segments.splice(i, 0, segment);
   return OK;
 }
 
@@ -418,6 +444,7 @@ export function setValue(model: UrlModel, index: number, text: string): EditResu
 export function deleteEntry(model: UrlModel, index: number): EditResult {
   if (!inRange(model.entries, index)) return reject(OUT_OF_RANGE);
   model.entries.splice(index, 1);
+  model.hasQuery = model.entries.length > 0;
   return OK;
 }
 
@@ -463,6 +490,7 @@ export function moveEntry(model: UrlModel, from: number, to: number): EditResult
 
 export function clearEntries(model: UrlModel): EditResult {
   model.entries.length = 0;
+  model.hasQuery = false;
   return OK;
 }
 
@@ -601,6 +629,7 @@ export function deleteHashEntry(model: UrlModel, index: number): EditResult {
   if (!route) return noHashRoute();
   if (!inRange(route.entries, index)) return reject(OUT_OF_RANGE);
   route.entries.splice(index, 1);
+  route.hasQuery = route.entries.length > 0;
   return OK;
 }
 
@@ -623,6 +652,7 @@ export function clearHashEntries(model: UrlModel): EditResult {
   const route = model.hashRoute;
   if (!route) return noHashRoute();
   route.entries.length = 0;
+  route.hasQuery = false;
   return OK;
 }
 

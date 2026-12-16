@@ -28,6 +28,7 @@ import {
   setHost,
   BLANK_KEY,
   BLANK_SEGMENT,
+  DOT_SEGMENT,
   BLANK_HOST,
   BAD_HOST,
   FIXED_HOST,
@@ -68,11 +69,56 @@ for (const url of [
   'https://example.com/a//b',
   'https://example.com:8443/p?x=1#frag',
   'https://user:pw@example.com/p?x=1',
+  // A bare `?` or `#` survives.
+  'https://example.com/?',
+  'https://example.com/a#',
+  'https://example.com/a?#',
+  'https://example.com/#/users?',
+  // An opaque path gets no leading `/`.
+  'about:blank',
+  'about:config',
+  'mailto:a@b.example',
+  'data:text/html,hi',
+  'javascript:void(0)',
+  'view-source:https://example.com/a',
+  'blob:https://example.com/0b6f',
 ]) {
   test(`round trips unchanged: ${url}`, () => {
     assert.equal(buildUrl(parseUrl(url)!), url);
   });
 }
+
+test('an opaque path splits into the scheme and its segments', () => {
+  const model = parseUrl('about:config')!;
+  assert.equal(model.opaquePath, true);
+  assert.deepEqual(originParts(model), [{ role: 'scheme', raw: 'about:' }]);
+  assert.equal(hostOf(model), '');
+  assert.deepEqual(parseUrl('data:text/html,hi')!.segments, [{ raw: 'text/html,hi', text: 'text/html,hi' }]);
+  assert.equal(edit('mailto:a@b.example?subject=hi', m => setSegment(m, 0, 'c@d.example')), 'mailto:c@d.example?subject=hi');
+});
+
+test("a ' in a query value is escaped, as the browser would", () => {
+  const built = edit('https://example.com/?q=1', m => setValue(m, 0, "it's"));
+  assert.equal(built, 'https://example.com/?q=it%27s');
+  assert.equal(new URL(built).href, built);
+});
+
+test('a . or .. path segment is refused, since the browser would resolve it away', () => {
+  for (const text of ['.', '..', '%2e', '%2E%2e', ' .. ']) {
+    const model = parseUrl('https://example.com/a/b')!;
+    assert.deepEqual(setSegment(model, 0, text), { ok: false, error: DOT_SEGMENT });
+    assert.deepEqual(insertSegment(model, 0, text), { ok: false, error: DOT_SEGMENT });
+    assert.equal(buildUrl(model), 'https://example.com/a/b');
+  }
+  assert.equal(edit('https://example.com/a/b', m => setSegment(m, 0, '...')), 'https://example.com/.../b');
+});
+
+test('emptying the query drops a `?` the URL arrived with', () => {
+  assert.equal(edit('https://example.com/?a=1', m => deleteEntry(m, 0)), 'https://example.com/');
+  assert.equal(edit('https://example.com/?a=1&b', m => clearEntries(m)), 'https://example.com/');
+  assert.equal(edit('https://example.com/#/x?a=1', m => deleteHashEntry(m, 0)), 'https://example.com/#/x');
+  assert.equal(edit('https://example.com/a?', m => setSegment(m, 0, 'b')), 'https://example.com/b?');
+});
 
 test('parseUrl returns null for a non-URL', () => {
   assert.equal(parseUrl('not a url'), null);
