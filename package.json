@@ -22,7 +22,8 @@
     "postinstall": "wxt prepare",
     "build:demo": "vite build --config demo/vite.config.ts",
     "dev:demo": "vite --config demo/vite.config.ts --open /demo/",
-    "media": "pnpm build:demo && node tools/media.ts"
+    "media": "pnpm build:demo && node tools/media.ts",
+    "icons": "node tools/make-icons.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
