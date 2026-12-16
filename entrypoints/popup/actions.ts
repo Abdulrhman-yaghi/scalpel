@@ -205,7 +205,13 @@ export function editPart(
   state.editing = { finish };
 
   if (dateInfo && opts.openPicker) {
-    const pop = buildDateTimePopover(input, t, dateInfo, () => finish(true));
+    const pop = buildDateTimePopover(
+      input,
+      t,
+      dateInfo,
+      () => finish(true),
+      () => finish(false),
+    );
     popover = pop;
     const app$ = byId('app');
     app$.append(pop);
