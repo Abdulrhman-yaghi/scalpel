@@ -28,6 +28,11 @@ import { plainText } from './value-inspect.js';
 import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged } from './settings.js';
 import { themeCss, themeIds } from './themes.js';
 import { parseDateValue } from './date-detect.js';
+import { ICON } from './icons.js';
+// Side-effect import: registers <calendar-date> as a custom element so the
+// date picker in editPart can drop it in. Cally is a web component with no
+// framework coupling; we ship the compiled file under vendor/.
+import './vendor/cally.js';
 import { decideEditOutcome } from './edit-flow.js';
 
 const EDITABLE = new Set(['seg', 'key', 'val', 'host', 'hash', 'hashseg', 'hashkey', 'hashval']);
@@ -302,10 +307,10 @@ function makeParamRow(k, v) {
 function rowActions(t) {
   const wrap = el('div', 'row-actions');
   wrap.setAttribute('role', 'toolbar');
-  const btn = (glyph, label, run, extra) => {
+  const btn = (svg, label, run, extra) => {
     const b = el('button', `row-btn${extra ? ' ' + extra : ''}`);
     b.type = 'button';
-    b.textContent = glyph;
+    b.innerHTML = svg;
     b.setAttribute('aria-label', label);
     b.title = label;
     b.addEventListener('click', e => { e.stopPropagation(); run(); });
@@ -313,14 +318,14 @@ function rowActions(t) {
   };
   const what = describe(t);
   if (restricted) {
-    btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (COPY_UNTIL_HERE.has(t.role)) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
+    btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
+    if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
     return wrap;
   }
-  btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
-  if (COPY_UNTIL_HERE.has(t.role)) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
-  if (isEditable(t)) btn('✎', `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, 'params'); });
-  if (DELETABLE.has(t.role)) btn('✕', `Delete ${what}`, () => deletePart(t), 'danger');
+  btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
+  if (COPY_UNTIL_HERE.has(t.role)) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
+  if (isEditable(t)) btn(ICON.edit, `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, 'params'); });
+  if (DELETABLE.has(t.role)) btn(ICON.delete, `Delete ${what}`, () => deletePart(t), 'danger');
   return wrap;
 }
 
@@ -421,10 +426,10 @@ function showTrayFor(t, anchor, opts = {}) {
   tray.addEventListener('mouseleave', scheduleTrayHide);
 
   const what = describe(t);
-  const btn = (glyph, label, run, extra) => {
+  const btn = (svg, label, run, extra) => {
     const b = el('button', `pt-btn${extra ? ' ' + extra : ''}`);
     b.type = 'button';
-    b.textContent = glyph;
+    b.innerHTML = svg;
     b.setAttribute('aria-label', label);
     b.title = label;
     b.addEventListener('click', e => { e.stopPropagation(); hideTray(); run(); });
@@ -443,8 +448,8 @@ function showTrayFor(t, anchor, opts = {}) {
   const canCopyUntil = COPY_UNTIL_HERE.has(t.role);
 
   if (restricted) {
-    btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (canCopyUntil) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
+    btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
+    if (canCopyUntil) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
   } else if (asMenu) {
     item('Copy', '', () => copyPart(t, 'raw'));
     if (plainOf(t) !== t.raw) item('Copy decoded', '', () => copyPart(t, 'decoded'));
@@ -452,10 +457,10 @@ function showTrayFor(t, anchor, opts = {}) {
     if (isEditable(t)) item('Edit', 'dbl-click', () => { activeId = t.id; render(); editPart(t.id, containerId); });
     if (DELETABLE.has(t.role)) item('Delete', '', () => deletePart(t), 'danger');
   } else {
-    btn('⎘', `Copy ${what}`, () => copyPart(t, 'raw'));
-    if (canCopyUntil) btn('⎘↤', `Copy URL up to ${what}`, () => copyUntilHere(t));
-    if (isEditable(t)) btn('✎', `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, containerId); });
-    if (DELETABLE.has(t.role)) btn('✕', `Delete ${what}`, () => deletePart(t), 'danger');
+    btn(ICON.copy, `Copy ${what}`, () => copyPart(t, 'raw'));
+    if (canCopyUntil) btn(ICON.copyUntil, `Copy URL up to ${what}`, () => copyUntilHere(t));
+    if (isEditable(t)) btn(ICON.edit, `Edit ${what}`, () => { activeId = t.id; render(); editPart(t.id, containerId); });
+    if (DELETABLE.has(t.role)) btn(ICON.delete, `Delete ${what}`, () => deletePart(t), 'danger');
   }
 
   const app = $('app');
@@ -549,12 +554,17 @@ function editPart(id, containerId = 'url-line') {
 
   const dateInfo = (t.role === 'val' || t.role === 'hashval') ? parseDateValue(t.text) : null;
   const input = el('input', 'type-over');
+  // Date-only values get Cally's themeable calendar; the input stays a
+  // plain text box the user can type ISO into (Enter commits, as with any
+  // text value). Datetime still uses the native datetime-local widget
+  // because Cally does not ship a time picker.
   if (dateInfo?.kind === 'date') {
-    input.type = 'date';
+    input.type = 'text';
     input.value = t.text;
+    input.size = 10;
+    input.inputMode = 'numeric';
+    input.autocomplete = 'off';
   } else if (dateInfo?.kind === 'datetime') {
-    // datetime-local accepts seconds but not sub-second precision; strip
-    // milliseconds from the shown value, re-append the tz suffix on commit.
     const timeNoFraction = dateInfo.time.replace(/\.\d+$/, '');
     input.type = 'datetime-local';
     input.step = timeNoFraction.length >= 8 ? '1' : '60';
@@ -569,6 +579,47 @@ function editPart(id, containerId = 'url-line') {
   host.replaceWith(input);
   input.focus();
   if (input.type === 'text') input.select();
+
+  // Cally popover for date values: appended to #app, absolutely positioned
+  // under the input. Picking a date sets the input value and commits
+  // immediately (that was the user's intent); Escape dismisses the whole
+  // edit as before.
+  let popover = null;
+  if (dateInfo?.kind === 'date') {
+    popover = el('div', 'date-popover');
+    popover.innerHTML =
+      `<calendar-date value="${t.text}">` +
+        `<svg aria-label="Previous" slot="previous" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>` +
+        `<svg aria-label="Next" slot="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>` +
+        `<calendar-month></calendar-month>` +
+      `</calendar-date>`;
+    $('app').append(popover);
+    const anchor = input.getBoundingClientRect();
+    const appRect = $('app').getBoundingClientRect();
+    popover.style.left = `${Math.round(anchor.left - appRect.left)}px`;
+    // Flip above the input when there is room; otherwise fall through to
+    // below (which grows the popup until it is visible).
+    requestAnimationFrame(() => {
+      if (!popover) return;
+      const popH = popover.offsetHeight;
+      const bodyH = document.body.clientHeight;
+      const spaceBelow = bodyH - (anchor.bottom - appRect.top);
+      const spaceAbove = anchor.top - appRect.top;
+      const above = popH + 12 > spaceBelow && popH + 12 <= spaceAbove;
+      const top = above
+        ? anchor.top - appRect.top - popH - 6
+        : anchor.bottom - appRect.top + 6;
+      popover.style.top = `${Math.round(top)}px`;
+    });
+    const cal = popover.querySelector('calendar-date');
+    cal.addEventListener('change', e => {
+      const picked = e.target.value;
+      if (!picked) return;
+      input.value = picked;
+      finish(true);
+    });
+  }
+  const closePopover = () => { if (popover) { popover.remove(); popover = null; } };
 
   let done = false;
   const finish = (go) => {
@@ -587,6 +638,7 @@ function editPart(id, containerId = 'url-line') {
     if (outcome.kind === 'cancel' || outcome.kind === 'noop') {
       done = true;
       editing = null;
+      closePopover();
       render();
       return;
     }
@@ -600,6 +652,7 @@ function editPart(id, containerId = 'url-line') {
     }
     done = true;
     editing = null;
+    closePopover();
     // Dispose the input BEFORE navigating: otherwise the input stays in the
     // DOM over a stale `done` flag, and the next Enter in it is silent.
     render();
@@ -607,7 +660,13 @@ function editPart(id, containerId = 'url-line') {
   };
   editing = { finish };
 
-  input.addEventListener('blur', () => finish(false));
+  // Clicking inside the Cally popover must not blur the input (that would
+  // run finish(false) before Cally's change event commits the pick).
+  if (popover) popover.addEventListener('mousedown', e => e.preventDefault());
+  input.addEventListener('blur', e => {
+    if (popover && e.relatedTarget && popover.contains(e.relatedTarget)) return;
+    finish(false);
+  });
   input.addEventListener('input', () => {
     if (input.type === 'text') {
       input.size = Math.max(4, Math.min(80, input.value.length + 1));

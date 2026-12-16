@@ -15,10 +15,11 @@
 
 html, body { height: auto; }
 
-/* Pin html to 800px wide and clip overflow: an absolutely-positioned tray
-   that sits a few pixels past #app would otherwise be picked up by
-   Chrome's popup-sizing pass and grow the window each time it opens. */
-html { width: 800px; overflow: hidden; }
+/* Pin html to 800px wide. The tray stays within the current popup height
+   via positionTray's flip-above logic; the date popover grows the popup
+   when it has to (its flip-above tries above first, so it usually does
+   not). */
+html { width: 800px; }
 
 body {
   font-family: var(--ui-font);
@@ -238,17 +239,17 @@ body {
   color: var(--text);
   cursor: pointer;
   font-family: inherit;
-  font-size: 14px;
-  padding: 5px 9px;
+  padding: 0;
   border-radius: 6px;
   line-height: 1;
-  min-width: 32px;
-  min-height: 30px;
+  width: 32px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: background 0.1s, color 0.1s, border-color 0.1s, transform 0.08s;
 }
+.row-btn svg { width: 15px; height: 15px; display: block; }
 .row-btn:hover {
   background: var(--surface1);
   border-color: var(--surface2);
@@ -294,17 +295,20 @@ body {
 .pt-btn {
   background: var(--surface0);
   border: none;
-  color: var(--muted);
+  color: var(--text);
   cursor: pointer;
   font-family: inherit;
-  font-size: 16px;
-  padding: 6px 10px;
+  padding: 0;
   border-radius: 8px;
   line-height: 1;
-  min-width: 34px;
-  min-height: 34px;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: background 0.1s, color 0.1s;
 }
+.pt-btn svg { width: 16px; height: 16px; display: block; }
 .pt-btn:hover { background: var(--surface1); color: var(--text); }
 .pt-btn.danger { color: color-mix(in oklab, var(--red) 70%, var(--muted)); }
 .pt-btn.danger:hover { background: color-mix(in oklab, var(--red) 25%, var(--surface1)); color: var(--red); }
@@ -331,6 +335,103 @@ body {
   background: color-mix(in oklab, var(--red) 18%, var(--surface0));
 }
 .pt-menu-item.danger:hover .lb, .pt-menu-item.danger:focus .lb { color: var(--red); }
+
+/* --- Date popover (Cally) ---
+   A theme-aware popup under a date-value input. Cally renders days as a
+   <table> of <button>s inside its shadow DOM; it exposes the surface
+   through ::part(container), the heading through ::part(heading), the
+   nav buttons through ::part(button), and each day button through
+   ::part(button) on calendar-month, with state-marker parts for today,
+   selected and outside. */
+.date-popover {
+  position: absolute;
+  z-index: 60;
+  min-width: 260px;
+  background: var(--mantle);
+  border: 1px solid var(--surface1);
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+.date-popover calendar-date {
+  display: block;
+  font-family: var(--ui-font);
+  font-size: 13px;
+  color: var(--text);
+}
+.date-popover calendar-date::part(container) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.date-popover calendar-date::part(header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.date-popover calendar-date::part(heading) {
+  flex: 1;
+  text-align: center;
+  font-weight: 500;
+  font-size: 13px;
+  margin: 0;
+}
+.date-popover calendar-date::part(button) {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.date-popover calendar-date::part(button):hover {
+  background: var(--surface0);
+  color: var(--text);
+}
+.date-popover calendar-month { display: block; }
+.date-popover calendar-month::part(table) {
+  border-collapse: collapse;
+  width: 100%;
+}
+.date-popover calendar-month::part(th) {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11px;
+  padding: 4px 0;
+  text-align: center;
+}
+.date-popover calendar-month::part(button) {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  width: 32px;
+  height: 30px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.date-popover calendar-month::part(button):hover {
+  background: var(--surface0);
+}
+.date-popover calendar-month::part(button today) {
+  background: var(--surface0);
+  color: var(--text);
+  font-weight: 500;
+}
+.date-popover calendar-month::part(button selected) {
+  background: var(--mauve);
+  color: var(--base);
+  font-weight: 500;
+}
+.date-popover calendar-month::part(button outside) {
+  color: var(--surface2);
+}
 
 /* --- Type-over input --- */
 input.type-over {
